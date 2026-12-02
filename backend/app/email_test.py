@@ -14,10 +14,16 @@ def main() -> None:
     if len(sys.argv) != 2:
         raise SystemExit("Usage: python -m app.email_test you@example.com")
     to = sys.argv[1]
-    if not settings.smtp_host:
-        raise SystemExit("SMTP_HOST is empty in backend/.env, so emails are only printed in the log.")
 
-    print(f"Sending a test email to {to} via {settings.smtp_host}:{settings.smtp_port} as {settings.smtp_user} ...")
+    if settings.brevo_api_key:
+        via = f"the Brevo API, from {settings.smtp_from}"
+    elif settings.smtp_host:
+        via = f"{settings.smtp_host}:{settings.smtp_port} as {settings.smtp_user}"
+    else:
+        raise SystemExit("Neither BREVO_API_KEY nor SMTP_HOST is set in backend/.env, "
+                         "so emails are only printed in the log.")
+
+    print(f"Sending a test email to {to} via {via} ...")
     try:
         deliver(to, "Arrivo test email", "If you can read this, Arrivo can send invitation emails.")
     except smtplib.SMTPAuthenticationError:

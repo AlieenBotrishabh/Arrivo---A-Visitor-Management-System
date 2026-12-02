@@ -13,7 +13,7 @@ Two parts:
 |---|---|---|
 | Backend + website | **Render** free web service | Sleeps after 15 min with no visitors; waking takes about 1 minute. 750 free hours a month (enough for one service all month). |
 | Database | **TiDB Cloud Starter** (MySQL-compatible) | 5 GB per database, no credit card. Slows down only if the monthly free quota runs out. |
-| Email | Your Gmail (already set up) | Gmail's normal sending limits. |
+| Email | **Brevo** free plan (sends from your verified Gmail address) | Brevo's free daily limit (check brevo.com/pricing). Render's free plan blocks SMTP, so Gmail SMTP can't be used there. |
 | Android app | Share the APK file | Free; no store account needed. |
 
 **What "sleeps" means:** if nobody uses Arrivo for 15 minutes, Render pauses it. The first person to
@@ -71,14 +71,35 @@ Render deploys from a GitHub repository (it can be private).
 | `DATABASE_URL` | the line from step 1 |
 | `WEB_URL` | `https://arrivo.onrender.com` (use the name Render shows; you can fill it in after the first deploy) |
 | `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` | the first administrator (8+ character password; change it later) |
-| `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | the same values as in your `backend/.env` |
+| `BREVO_API_KEY` | from Brevo (see "Email on Render" below) |
+| `SMTP_FROM` | the sender, e.g. `Arrivo <you@gmail.com>` – the address must be verified in Brevo |
 
-   `JWT_SECRET` is generated for you; `DB_SSL`, `COOKIE_SECURE`, `DEMO_MODE` and the Gmail host and
-   port are already set in `render.yaml`.
+   `JWT_SECRET` is generated for you; `DB_SSL`, `COOKIE_SECURE` and `DEMO_MODE` are already set in
+   `render.yaml`.
 3. Wait for the first deploy (a few minutes). Open your address (e.g. `https://arrivo.onrender.com`)
    and sign in as the administrator. Add your staff under **Users & settings**.
 
 **Updating later:** push to GitHub (`git add . && git commit -m "..." && git push`); Render redeploys.
+
+### Email on Render (Brevo)
+
+Render's free plan blocks the ports email servers use (25, 465, 587), so Gmail SMTP can't send from
+there. Arrivo sends through Brevo's API over https instead:
+
+1. Sign up for free at https://www.brevo.com.
+2. **Senders, Domains & Dedicated IPs → Senders → Add a sender**: enter your Gmail address and the name
+   `Arrivo`, then click the confirmation link Brevo emails you.
+3. **SMTP & API → API Keys → Generate a new API key**. Copy it (it's shown once).
+4. In Render → arrivo → **Environment**: add `BREVO_API_KEY` (the key) and set `SMTP_FROM` to
+   `Arrivo <your verified address>`. Save – Render redeploys.
+5. Send an invitation from the app. If nothing arrives, open Render → arrivo → **Logs** and look for
+   `Could not send email`; the line after it is Brevo's reason (e.g. an unverified sender).
+
+Emails sent from a Gmail address through another service may land in **Spam / Junk** at first; ask
+visitors to check there. For the best delivery later, use your own domain and authenticate it in Brevo.
+
+On your PC you can keep using Gmail SMTP (`SMTP_*` in `backend/.env`); if `BREVO_API_KEY` is set
+it's used instead.
 
 ---
 

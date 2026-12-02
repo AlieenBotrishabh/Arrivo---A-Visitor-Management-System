@@ -29,14 +29,10 @@ services:
         sync: false
       - key: ADMIN_PASSWORD
         sync: false
-      # Email (same values as your backend/.env)
-      - key: SMTP_HOST
-        value: smtp.gmail.com
-      - key: SMTP_PORT
-        value: "587"
-      - key: SMTP_USER
-        sync: false
-      - key: SMTP_PASSWORD
+      # Email. Render's free plan blocks SMTP ports, so emails go through the Brevo API (https).
+      # BREVO_API_KEY: from Brevo > SMTP & API > API Keys.
+      # SMTP_FROM: sender shown on emails, e.g. "Arrivo <you@gmail.com>" - verify that address in Brevo > Senders.
+      - key: BREVO_API_KEY
         sync: false
       - key: SMTP_FROM
         sync: false

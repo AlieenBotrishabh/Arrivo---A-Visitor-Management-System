@@ -3,6 +3,7 @@ import os
 
 os.environ["SCHEDULER_ENABLED"] = "false"  # tests run the escalation job themselves
 os.environ["SMTP_HOST"] = ""  # never send real emails from tests (they're printed to the log instead)
+os.environ["BREVO_API_KEY"] = ""
 os.environ.pop("DATABASE_URL", None)  # tests always use the local TEST_DB_NAME database
 
 from datetime import timedelta  # noqa: E402

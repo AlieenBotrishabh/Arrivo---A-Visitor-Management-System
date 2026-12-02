@@ -47,7 +47,10 @@ class Settings(BaseSettings):
     smtp_port: int = 587
     smtp_user: str = ""
     smtp_password: str = ""
-    smtp_from: str = "Arrivo <no-reply@arrivo.local>"
+    smtp_from: str = "Arrivo <no-reply@arrivo.local>"  # sender name and address (SMTP and Brevo)
+    # Brevo email API (https, port 443). When set, it's used instead of SMTP - needed on hosts
+    # that block SMTP ports, such as Render's free plan.
+    brevo_api_key: str = ""
 
     def database_url(self, name: str | None = None) -> URL:
         if self.database_url_env:
