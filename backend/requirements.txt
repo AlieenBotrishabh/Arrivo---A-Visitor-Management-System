@@ -1,0 +1,14 @@
+fastapi
+uvicorn[standard]
+sqlalchemy>=2.0
+pymysql
+cryptography          # needed by PyMySQL for MySQL 8 sign-in
+pydantic-settings     # reads backend/.env
+bcrypt                # password hashing
+pyjwt                 # sign-in tokens
+apscheduler>=3.10,<4  # 30-second escalation job
+qrcode[pil]
+
+# tests
+pytest
+httpx

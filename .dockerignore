@@ -1,0 +1,10 @@
+# Keep secrets and build leftovers out of the image
+**/.env
+**/__pycache__
+**/*.pyc
+**/node_modules
+frontend/dist
+mobile
+.claude
+.idea
+.vscode

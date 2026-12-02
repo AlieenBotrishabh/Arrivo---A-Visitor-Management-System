@@ -1,0 +1,113 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../screens/scanner_screen.dart';
+import '../services/api.dart';
+import '../theme.dart';
+import '../utils/feedback.dart';
+import 'section.dart';
+
+/// Bottom sheet for checking a visitor in: scan the QR pass or type its code.
+/// Calls POST /api/reception/checkin (QR rules from the design PDF, section 4.2).
+Future<void> showCheckInSheet(BuildContext context, {required VoidCallback onCheckedIn}) {
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (_) => _CheckInSheet(onCheckedIn: onCheckedIn),
+  );
+}
+
+class _CheckInSheet extends StatefulWidget {
+  const _CheckInSheet({required this.onCheckedIn});
+
+  final VoidCallback onCheckedIn;
+
+  @override
+  State<_CheckInSheet> createState() => _CheckInSheetState();
+}
+
+class _CheckInSheetState extends State<_CheckInSheet> {
+  final _code = TextEditingController();
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _code.dispose();
+    super.dispose();
+  }
+
+  Future<void> _checkIn(String code) async {
+    if (code.trim().isEmpty || _busy) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final result = await Api.post('/reception/checkin', {'qr_token': code.trim()});
+      if (!mounted) return;
+      final messenger = ScaffoldMessenger.of(context);
+      Navigator.pop(context);
+      showMessage(messenger, result['message']);
+      widget.onCheckedIn();
+    } on ApiException catch (e) {
+      // e.g. "Invalid QR - register as a walk-in."
+      if (!mounted) return;
+      setState(() {
+        _error = e.message;
+        _busy = false;
+      });
+    }
+  }
+
+  Future<void> _scan() async {
+    final code = await Navigator.push<String>(
+      context,
+      MaterialPageRoute(builder: (_) => const ScannerScreen()),
+    );
+    if (code != null) await _checkIn(code);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(20, 0, 20, 24 + MediaQuery.of(context).viewInsets.bottom),
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        const Text('Check in a visitor', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 4),
+        const Text('Scan the QR pass, or type the code printed under it.', style: TextStyle(color: AppColors.muted)),
+        const SizedBox(height: 20),
+        if (_error != null) ...[ErrorBox(_error!), const SizedBox(height: 16)],
+        FilledButton.icon(
+          onPressed: _busy ? null : _scan,
+          icon: const Icon(Icons.qr_code_scanner_rounded),
+          label: const Text('Scan with camera'),
+        ),
+        const Padding(
+          padding: EdgeInsets.symmetric(vertical: 16),
+          child: Row(children: [
+            Expanded(child: Divider()),
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: 10),
+              child: Text('or type the code', style: TextStyle(color: AppColors.muted, fontSize: 12)),
+            ),
+            Expanded(child: Divider()),
+          ]),
+        ),
+        TextField(
+          controller: _code,
+          textInputAction: TextInputAction.done,
+          onSubmitted: _checkIn,
+          decoration: const InputDecoration(labelText: 'Code from the pass', prefixIcon: Icon(Icons.pin_outlined)),
+        ),
+        const SizedBox(height: 12),
+        OutlinedButton(
+          onPressed: _busy ? null : () => _checkIn(_code.text),
+          child: _busy
+              ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+              : const Text('Check in'),
+        ),
+      ]),
+    );
+  }
+}

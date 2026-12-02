@@ -1,0 +1,7 @@
+# Files Railway doesn't need to upload (secrets are set in the Railway dashboard instead)
+**/.env
+**/__pycache__
+**/node_modules
+frontend/dist
+mobile
+.claude

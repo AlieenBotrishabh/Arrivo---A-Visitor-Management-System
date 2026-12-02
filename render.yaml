@@ -1,0 +1,42 @@
+# Render Blueprint: the free web service for Arrivo (API + website in one container).
+# In Render: New > Blueprint > pick this repository. Secret values (sync: false) are asked for once.
+services:
+  - type: web
+    name: arrivo
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/settings
+    envVars:
+      # Database (TiDB Cloud free tier): mysql://USER:PASSWORD@HOST:4000/arrivo
+      - key: DATABASE_URL
+        sync: false
+      - key: DB_SSL
+        value: "true"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: COOKIE_SECURE
+        value: "true"
+      # Your Render address, e.g. https://arrivo.onrender.com (used in email links)
+      - key: WEB_URL
+        sync: false
+      # First administrator (created on the first start)
+      - key: DEMO_MODE
+        value: "false"
+      - key: ADMIN_NAME
+        sync: false
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      # Email (same values as your backend/.env)
+      - key: SMTP_HOST
+        value: smtp.gmail.com
+      - key: SMTP_PORT
+        value: "587"
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
+      - key: SMTP_FROM
+        sync: false

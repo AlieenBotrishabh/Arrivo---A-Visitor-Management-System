@@ -1,0 +1,33 @@
+name: arrivo
+description: Arrivo visitor management - mobile app for staff and visitors.
+publish_to: "none"
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.14.0 # Flutter 3.50 or newer
+
+dependencies:
+  flutter:
+    sdk: flutter
+  material_ui: ^1.1.0 # Material widgets (a separate package since Flutter 3.50)
+  http: ^1.2.2 # calls the FastAPI backend
+  shared_preferences: ^2.3.2 # remembers the sign-in token
+  mobile_scanner: ^7.0.0 # scans visitor QR passes with the camera
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  flutter_launcher_icons: ^0.14.4 # makes the app icons: dart run flutter_launcher_icons
+
+flutter:
+  uses-material-design: true
+
+# App icon (images in assets/icon/, drawn in the brand gradient)
+flutter_launcher_icons:
+  android: true
+  ios: true
+  remove_alpha_ios: true
+  image_path: assets/icon/icon.png
+  adaptive_icon_background: assets/icon/background.png
+  adaptive_icon_foreground: assets/icon/foreground.png
