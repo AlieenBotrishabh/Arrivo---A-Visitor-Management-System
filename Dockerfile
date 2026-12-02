@@ -13,6 +13,8 @@ RUN npm run build
 # 2) Python backend (serves /api and the website from frontend/dist)
 FROM python:3.12-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+# Time zone data, so TZ (e.g. TZ=Asia/Kolkata) sets the office's local time
+RUN apt-get update && apt-get install -y --no-install-recommends tzdata && rm -rf /var/lib/apt/lists/*
 WORKDIR /app/backend
 COPY backend/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt

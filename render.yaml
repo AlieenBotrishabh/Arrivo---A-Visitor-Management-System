@@ -8,6 +8,9 @@ services:
     dockerfilePath: ./Dockerfile
     healthCheckPath: /api/settings
     envVars:
+      # Your office's time zone. Render servers run on UTC; without this, check-in says "too early".
+      - key: TZ
+        value: Asia/Kolkata
       # Database (TiDB Cloud free tier): mysql://USER:PASSWORD@HOST:4000/arrivo
       - key: DATABASE_URL
         sync: false

@@ -4,8 +4,8 @@ from datetime import datetime
 def now() -> datetime:
     """Current time, stored without a time zone.
 
-    The basic version serves one site, so all times are the server's local time
-    (the same clock MySQL uses for created_at). See README for multi-site notes.
+    The basic version serves one site, so all times are the office's local time: the server's
+    time zone, set with TZ on cloud hosts (e.g. TZ=Asia/Kolkata). database.py gives MySQL the same zone.
     """
     return datetime.now().replace(microsecond=0)
 
