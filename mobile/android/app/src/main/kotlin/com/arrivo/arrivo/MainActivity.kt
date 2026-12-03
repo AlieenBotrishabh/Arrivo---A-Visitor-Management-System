@@ -1,5 +1,6 @@
 package com.arrivo.arrivo
 
-import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.android.FlutterFragmentActivity
 
-class MainActivity : FlutterActivity()
+// FlutterFragmentActivity (not FlutterActivity) so fingerprint / face unlock (local_auth) can show its prompt.
+class MainActivity : FlutterFragmentActivity()

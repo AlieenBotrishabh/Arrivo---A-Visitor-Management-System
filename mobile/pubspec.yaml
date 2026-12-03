@@ -13,6 +13,7 @@ dependencies:
   http: ^1.2.2 # calls the FastAPI backend
   shared_preferences: ^2.3.2 # remembers the sign-in token
   mobile_scanner: ^7.0.0 # scans visitor QR passes with the camera
+  local_auth: any # fingerprint / face unlock
 
 dev_dependencies:
   flutter_test:

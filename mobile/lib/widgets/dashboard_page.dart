@@ -2,10 +2,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../routes.dart';
 import '../services/auth.dart';
-import '../theme.dart';
 import '../utils/format.dart';
 import 'avatar.dart';
+import 'brand.dart';
+import 'motion.dart';
 import 'notification_bell.dart';
+import 'profile_sheet.dart';
 import 'section.dart';
 
 /// One number in the page header, e.g. "3 Waiting for host".
@@ -19,8 +21,8 @@ class StatItem {
 }
 
 /// Page frame used by every staff screen:
-/// a gradient header (user, bell, sign out, title, stats) and a list of sections.
-/// Pull down to refresh.
+/// an animated gradient header (user, bell, sign out, title, stats) and a list of sections.
+/// Sections slide in one after another; pull down to refresh.
 class DashboardPage extends StatelessWidget {
   const DashboardPage({
     super.key,
@@ -46,31 +48,39 @@ class DashboardPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      floatingActionButton: floatingActionButton,
+      // The buttons pop in once the page has loaded.
+      floatingActionButton: floatingActionButton == null
+          ? null
+          : AnimatedScale(
+              scale: loading ? 0 : 1,
+              duration: const Duration(milliseconds: 350),
+              curve: Curves.easeOutBack,
+              child: floatingActionButton,
+            ),
       body: RefreshIndicator(
         onRefresh: onRefresh,
         child: CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
             SliverToBoxAdapter(child: _Header(title: title, subtitle: subtitle, stats: stats)),
-            if (loading)
-              SliverFillRemaining(
-                hasScrollBody: false,
-                child: Center(
-                  child: error == null
-                      ? const CircularProgressIndicator()
-                      : Padding(padding: const EdgeInsets.all(24), child: ErrorBox(error!)),
+            SliverPadding(
+              // Extra bottom space so the floating buttons don't cover the last card.
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 140),
+              sliver: SliverToBoxAdapter(
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 350),
+                  child: loading
+                      ? (error == null ? const DashboardSkeleton() : ErrorBox(error!))
+                      : Column(key: const ValueKey('content'), children: [
+                          if (error != null) ...[ErrorBox(error!), const SizedBox(height: 16)],
+                          for (final (index, child) in children.indexed) ...[
+                            FadeSlideIn(delay: Duration(milliseconds: 90 * index), child: child),
+                            const SizedBox(height: 16),
+                          ],
+                        ]),
                 ),
-              )
-            else
-              SliverPadding(
-                // Extra bottom space so the floating buttons don't cover the last card.
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 140),
-                sliver: SliverList.list(children: [
-                  if (error != null) ...[ErrorBox(error!), const SizedBox(height: 16)],
-                  for (final child in children) ...[child, const SizedBox(height: 16)],
-                ]),
               ),
+            ),
           ],
         ),
       ),
@@ -90,11 +100,8 @@ class _Header extends StatelessWidget {
     final user = Auth.user;
     const white70 = TextStyle(color: Colors.white70, fontSize: 13);
 
-    return Container(
-      decoration: const BoxDecoration(
-        gradient: AppColors.headerGradient,
-        borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
-      ),
+    return GradientBackdrop(
+      borderRadius: const BorderRadius.vertical(bottom: Radius.circular(28)),
       child: SafeArea(
         bottom: false,
         child: Padding(
@@ -102,16 +109,24 @@ class _Header extends StatelessWidget {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
               if (user != null) ...[
-                Avatar(name: user.fullName, background: Colors.white24, foreground: Colors.white),
-                const SizedBox(width: 12),
+                // Tap your name for the profile sheet (fingerprint unlock, sign out).
                 Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(
-                      user.fullName,
-                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 15),
-                    ),
-                    Text(humanize(user.role), style: white70),
-                  ]),
+                  child: PressScale(
+                    onTap: () => showProfileSheet(context),
+                    child: Row(children: [
+                      Avatar(name: user.fullName, background: Colors.white24, foreground: Colors.white),
+                      const SizedBox(width: 12),
+                      Flexible(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(user.fullName,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 15)),
+                          Text(humanize(user.role), style: white70),
+                        ]),
+                      ),
+                      const Icon(Icons.expand_more_rounded, color: Colors.white70, size: 20),
+                    ]),
+                  ),
                 ),
               ] else
                 const Spacer(),
@@ -126,24 +141,33 @@ class _Header extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(right: 12),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(
-                  title,
-                  style: const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w700),
+                FadeSlideIn(
+                  child: Text(title,
+                      style: const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w700)),
                 ),
                 if (subtitle != null) ...[
                   const SizedBox(height: 4),
-                  Text(subtitle!, style: white70.copyWith(fontSize: 14)),
+                  FadeSlideIn(
+                    delay: const Duration(milliseconds: 60),
+                    child: Text(subtitle!, style: white70.copyWith(fontSize: 14)),
+                  ),
                 ],
                 if (stats.isNotEmpty) ...[
                   const SizedBox(height: 20),
                   LayoutBuilder(builder: (context, constraints) {
                     final columns = constraints.maxWidth > 700 ? 4 : 2;
                     final width = (constraints.maxWidth - 12 * (columns - 1)) / columns;
-                    return Wrap(
-                      spacing: 12,
-                      runSpacing: 12,
-                      children: [for (final stat in stats) SizedBox(width: width, child: _StatTile(stat))],
-                    );
+                    return Wrap(spacing: 12, runSpacing: 12, children: [
+                      for (final (index, stat) in stats.indexed)
+                        SizedBox(
+                          width: width,
+                          child: FadeSlideIn(
+                            delay: Duration(milliseconds: 120 + 70 * index),
+                            offset: const Offset(0, 0.25),
+                            child: _StatTile(stat),
+                          ),
+                        ),
+                    ]);
                   }),
                 ],
               ]),
@@ -162,6 +186,8 @@ class _StatTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    const valueStyle = TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w700);
+    final number = int.tryParse(stat.value);
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -179,10 +205,8 @@ class _StatTile extends StatelessWidget {
         const SizedBox(width: 10),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(
-              stat.value,
-              style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w700),
-            ),
+            // Numbers count up (and count again when they change); text like "7 min" just shows.
+            number != null ? CountUp(number, style: valueStyle) : Text(stat.value, style: valueStyle),
             Text(
               stat.label,
               maxLines: 1,

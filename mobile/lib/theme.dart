@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'widgets/motion.dart';
+
 /// Brand and status colours (the same palette as the website).
 class AppColors {
   static const primary = Color(0xFF4F46E5);
@@ -75,6 +77,11 @@ ThemeData buildTheme() {
     useMaterial3: true,
     colorScheme: ColorScheme.fromSeed(seedColor: AppColors.primary, primary: AppColors.primary),
     scaffoldBackgroundColor: AppColors.background,
+    // Every new screen fades in while sliding up a little.
+    pageTransitionsTheme: const PageTransitionsTheme(builders: {
+      TargetPlatform.android: FadeSlidePageTransitions(),
+      TargetPlatform.iOS: FadeSlidePageTransitions(),
+    }),
     appBarTheme: const AppBarTheme(
       backgroundColor: AppColors.background,
       foregroundColor: AppColors.text,

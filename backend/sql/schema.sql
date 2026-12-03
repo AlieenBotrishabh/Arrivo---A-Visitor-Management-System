@@ -1,4 +1,4 @@
--- Arrivo (Basic) - MySQL 8.0 schema (design PDF, Appendix A).
+-- Arrivo (Basic) - MySQL 8.0 schema (design PDF, Appendix A, plus password_resets).
 -- Generated from backend/app/models. The easy way to create everything is:  python -m app.setup_db
 -- To run this file by hand instead:  mysql -u root -p < sql/schema.sql
 
@@ -41,6 +41,19 @@ CREATE TABLE visitors (
 ) ENGINE=InnoDB;
 CREATE INDEX ix_visitors_email ON visitors (email);
 CREATE INDEX ix_visitors_phone ON visitors (phone);
+
+CREATE TABLE password_resets (
+	id INTEGER UNSIGNED NOT NULL AUTO_INCREMENT, 
+	user_id INTEGER UNSIGNED NOT NULL, 
+	code_hash CHAR(64) NOT NULL, 
+	expires_at DATETIME NOT NULL, 
+	attempts INTEGER NOT NULL DEFAULT 0, 
+	used_at DATETIME, 
+	created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, 
+	PRIMARY KEY (id), 
+	CONSTRAINT fk_resets_user FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+CREATE INDEX ix_resets_user ON password_resets (user_id, used_at);
 
 CREATE TABLE visits (
 	id INTEGER UNSIGNED NOT NULL AUTO_INCREMENT, 

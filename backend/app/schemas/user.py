@@ -23,6 +23,16 @@ class UserIn(BaseModel):
     backup_user_id: Optional[int] = None
 
 
+class ForgotPasswordIn(BaseModel):
+    email: str = Field(min_length=3, max_length=190)
+
+
+class ResetPasswordIn(BaseModel):
+    email: str = Field(min_length=3, max_length=190)
+    code: str = Field(pattern=r"^\d{6}$")  # the 6-digit code from the email
+    password: str = Field(min_length=8, max_length=72)
+
+
 class UserPatch(BaseModel):
     backup_user_id: Optional[int] = None
     is_active: Optional[bool] = None

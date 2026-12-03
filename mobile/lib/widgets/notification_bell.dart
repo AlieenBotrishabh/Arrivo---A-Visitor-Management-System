@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../models.dart';
@@ -15,17 +17,28 @@ class NotificationBell extends StatefulWidget {
   State<NotificationBell> createState() => _NotificationBellState();
 }
 
-class _NotificationBellState extends State<NotificationBell> with AutoRefresh {
+class _NotificationBellState extends State<NotificationBell> with AutoRefresh, SingleTickerProviderStateMixin {
+  late final _ring = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
   int _unread = 0;
+  bool _loadedOnce = false;
   List<AppNotification> _items = [];
+
+  @override
+  void dispose() {
+    _ring.dispose();
+    super.dispose();
+  }
 
   @override
   Future<void> refresh() async {
     try {
       final data = await Api.get('/notifications');
       if (!mounted) return;
+      final unread = data['unread'] as int;
+      if (_loadedOnce && unread > _unread) _ring.forward(from: 0);
       setState(() {
-        _unread = data['unread'];
+        _unread = unread;
+        _loadedOnce = true;
         _items = [for (final n in data['items']) AppNotification.fromJson(n)];
       });
     } on ApiException {
@@ -87,21 +100,38 @@ class _NotificationBellState extends State<NotificationBell> with AutoRefresh {
       IconButton(
         tooltip: 'Notifications',
         onPressed: _open,
-        icon: const Icon(Icons.notifications_none_rounded, color: Colors.white),
-      ),
-      if (_unread > 0)
-        Positioned(
-          right: 4,
-          top: 4,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-            decoration: BoxDecoration(color: AppColors.danger, borderRadius: BorderRadius.circular(99)),
-            child: Text(
-              '$_unread',
-              style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700),
-            ),
+        // The bell swings when something new arrives.
+        icon: AnimatedBuilder(
+          animation: _ring,
+          builder: (context, child) => Transform.rotate(
+            angle: math.sin(_ring.value * math.pi * 8) * 0.35 * (1 - _ring.value),
+            alignment: Alignment.topCenter,
+            child: child,
           ),
+          child: Icon(_unread > 0 ? Icons.notifications_active_rounded : Icons.notifications_none_rounded,
+              color: Colors.white),
         ),
+      ),
+      Positioned(
+        right: 4,
+        top: 4,
+        // The count pops in and out.
+        child: AnimatedSwitcher(
+          duration: const Duration(milliseconds: 250),
+          transitionBuilder: (child, animation) => ScaleTransition(scale: animation, child: child),
+          child: _unread == 0
+              ? const SizedBox.shrink()
+              : Container(
+                  key: ValueKey(_unread),
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(color: AppColors.danger, borderRadius: BorderRadius.circular(99)),
+                  child: Text(
+                    '$_unread',
+                    style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700),
+                  ),
+                ),
+        ),
+      ),
     ]);
   }
 }

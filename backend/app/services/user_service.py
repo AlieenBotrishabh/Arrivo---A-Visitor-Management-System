@@ -1,12 +1,24 @@
-"""Staff accounts: sign-in, adding users, backup hosts, enabling and disabling."""
-from sqlalchemy import select
+"""Staff accounts: sign-in, forgotten passwords, adding users, backup hosts, enabling and disabling."""
+import hashlib
+import hmac
+import secrets
+from datetime import timedelta
+
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
+from app.config import settings
+from app.core.clock import now
 from app.core.errors import ServiceError
 from app.core.security import hash_password, verify_password
-from app.models import User
+from app.models import PasswordReset, User
 from app.schemas.user import UserIn
-from app.services.notify_service import log_activity
+from app.services.notify_service import log_activity, send_email
+
+RESET_CODE_MINUTES = 15
+RESET_MAX_ATTEMPTS = 5
+RESET_RESEND_SECONDS = 60  # don't email a new code more often than this
+WRONG_CODE = "This code is wrong or has expired. Ask for a new one."
 
 
 def authenticate(db: Session, email: str, password: str) -> User:
@@ -16,6 +28,66 @@ def authenticate(db: Session, email: str, password: str) -> User:
     return user
 
 
+# ---------------------------------------------------------------- forgotten password
+def _hash_code(code: str) -> str:
+    """Keyed hash, so a leaked database row can't be turned back into the code."""
+    return hmac.new(settings.jwt_secret.encode(), code.encode(), hashlib.sha256).hexdigest()
+
+
+def _active_user(db: Session, email: str) -> User | None:
+    user = db.scalar(select(User).where(User.email == email.strip().lower()))
+    return user if user and user.is_active else None
+
+
+def start_password_reset(db: Session, email: str) -> None:
+    """Email a 6-digit code. Says nothing about whether the email has an account."""
+    user = _active_user(db, email)
+    if user is None:
+        return
+    latest = db.scalar(select(PasswordReset).where(PasswordReset.user_id == user.id)
+                       .order_by(PasswordReset.id.desc()).limit(1))
+    if latest and latest.used_at is None and now() - latest.created_at < timedelta(seconds=RESET_RESEND_SECONDS):
+        return  # a code was just sent; don't flood the inbox
+
+    # Only the newest code works.
+    db.execute(update(PasswordReset).where(PasswordReset.user_id == user.id, PasswordReset.used_at.is_(None))
+               .values(used_at=now()))
+    code = f"{secrets.randbelow(1_000_000):06d}"
+    db.add(PasswordReset(user_id=user.id, code_hash=_hash_code(code),
+                         expires_at=now() + timedelta(minutes=RESET_CODE_MINUTES), created_at=now()))
+    log_activity(db, user, None, "PASSWORD_RESET_REQUESTED")
+    db.commit()
+
+    send_email(user.email, "Your Arrivo password reset code",
+               f"Hello {user.full_name},\n\nYour code to reset your Arrivo password is:\n\n    {code}\n\n"
+               f"It works for {RESET_CODE_MINUTES} minutes. If you didn't ask for it, you can ignore this email; "
+               "your password stays the same.")
+
+
+def finish_password_reset(db: Session, email: str, code: str, new_password: str) -> None:
+    user = _active_user(db, email)
+    reset = None
+    if user:
+        reset = db.scalar(select(PasswordReset).where(
+            PasswordReset.user_id == user.id, PasswordReset.used_at.is_(None), PasswordReset.expires_at > now(),
+        ).order_by(PasswordReset.id.desc()).limit(1))
+    if reset is None or reset.attempts >= RESET_MAX_ATTEMPTS:
+        raise ServiceError(WRONG_CODE)
+
+    if not hmac.compare_digest(reset.code_hash, _hash_code(code)):
+        reset.attempts += 1
+        db.commit()
+        left = RESET_MAX_ATTEMPTS - reset.attempts
+        raise ServiceError(f"That code isn't right. {left} {'try' if left == 1 else 'tries'} left."
+                           if left else WRONG_CODE)
+
+    user.password_hash = hash_password(new_password)
+    reset.used_at = now()
+    log_activity(db, user, None, "PASSWORD_RESET")
+    db.commit()
+
+
+# ---------------------------------------------------------------- staff accounts (admin)
 def _check_backup(db: Session, user_id: int | None, backup_user_id: int | None) -> None:
     if backup_user_id is None:
         return

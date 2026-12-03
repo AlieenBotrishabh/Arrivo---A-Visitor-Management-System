@@ -8,7 +8,7 @@ from app.core.deps import TOKEN_COOKIE, any_staff
 from app.core.security import create_token
 from app.database import get_db
 from app.models import User
-from app.schemas.user import LoginIn, user_out
+from app.schemas.user import ForgotPasswordIn, LoginIn, ResetPasswordIn, user_out
 from app.services import user_service
 
 router = APIRouter(prefix="/api", tags=["auth"])
@@ -21,6 +21,19 @@ def login(data: LoginIn, response: Response, db: Session = Depends(get_db)):
     response.set_cookie(TOKEN_COOKIE, token, httponly=True, samesite="lax", secure=settings.cookie_secure,
                         max_age=settings.jwt_expire_hours * 3600)
     return {"token": token, "user": user_out(user)}
+
+
+@router.post("/auth/forgot-password")
+def forgot_password(data: ForgotPasswordIn, db: Session = Depends(get_db)):
+    user_service.start_password_reset(db, data.email)
+    # The same answer whether or not the email has an account.
+    return {"message": "If that email belongs to an account, we've sent it a 6-digit code."}
+
+
+@router.post("/auth/reset-password")
+def reset_password(data: ResetPasswordIn, db: Session = Depends(get_db)):
+    user_service.finish_password_reset(db, data.email, data.code, data.password)
+    return {"message": "Password changed. Sign in with your new password."}
 
 
 @router.post("/auth/logout")

@@ -1,10 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'models.dart';
 import 'routes.dart';
+import 'screens/lock_screen.dart';
 import 'screens/login_screen.dart';
 import 'services/auth.dart';
+import 'services/biometrics.dart';
 import 'theme.dart';
+import 'widgets/brand.dart';
 
 void main() => runApp(const ArrivoApp());
 
@@ -22,7 +24,7 @@ class ArrivoApp extends StatelessWidget {
   }
 }
 
-/// Signs in with the saved token if possible, otherwise shows the login screen.
+/// Decides the first screen: fingerprint unlock, the saved sign-in, or the login screen.
 class StartScreen extends StatefulWidget {
   const StartScreen({super.key});
 
@@ -31,19 +33,30 @@ class StartScreen extends StatefulWidget {
 }
 
 class _StartScreenState extends State<StartScreen> {
-  final Future<User?> _session = Auth.restore();
+  late final Future<Widget> _first = _chooseFirstScreen();
+
+  Future<Widget> _chooseFirstScreen() async {
+    // Keep the branded splash up for a moment, even on a fast phone.
+    final minimumSplash = Future<void>.delayed(const Duration(milliseconds: 700));
+    Widget screen;
+    if (await Auth.hasSavedSession() && await Biometrics.choice() == true && await Biometrics.available()) {
+      screen = const LockScreen();
+    } else {
+      final user = await Auth.restore();
+      screen = user == null ? const LoginScreen() : homeFor(user);
+    }
+    await minimumSplash;
+    return screen;
+  }
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<User?>(
-      future: _session,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState != ConnectionState.done) {
-          return const Scaffold(body: Center(child: CircularProgressIndicator()));
-        }
-        final user = snapshot.data;
-        return user == null ? const LoginScreen() : homeFor(user);
-      },
+    return FutureBuilder<Widget>(
+      future: _first,
+      builder: (context, snapshot) => AnimatedSwitcher(
+        duration: const Duration(milliseconds: 450),
+        child: snapshot.data ?? const SplashView(),
+      ),
     );
   }
 }

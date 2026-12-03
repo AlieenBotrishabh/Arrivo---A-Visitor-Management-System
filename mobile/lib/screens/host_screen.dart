@@ -13,6 +13,7 @@ import '../widgets/avatar.dart';
 import '../widgets/countdown.dart';
 import '../widgets/dashboard_page.dart';
 import '../widgets/form_sheet.dart';
+import '../widgets/motion.dart';
 import '../widgets/section.dart';
 import '../widgets/status_badge.dart';
 import '../widgets/visit_card.dart';
@@ -177,8 +178,9 @@ class _AlertTile extends StatelessWidget {
       builder: (context, secondsLeft) {
         final overdue = visit.status == 'ESCALATED' || (!replied && secondsLeft <= 0);
 
-        return Container(
-          color: overdue ? AppColors.orangeSoft : null,
+        return AnimatedContainer(
+          duration: const Duration(milliseconds: 500),
+          color: overdue ? AppColors.orangeSoft : Colors.white,
           padding: const EdgeInsets.all(16),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
@@ -197,10 +199,14 @@ class _AlertTile extends StatelessWidget {
                 StatusBadge(visit.status),
                 if (!replied) ...[
                   const SizedBox(height: 6),
-                  Text(
-                    secondsLeft > 0 ? '${formatCountdown(secondsLeft)} to reply' : 'Time is up',
-                    style: TextStyle(fontWeight: FontWeight.w700, color: overdue ? AppColors.orange : AppColors.text),
-                  ),
+                  Row(mainAxisSize: MainAxisSize.min, children: [
+                    Text(
+                      secondsLeft > 0 ? '${formatCountdown(secondsLeft)} to reply' : 'Time is up',
+                      style: TextStyle(fontWeight: FontWeight.w700, color: overdue ? AppColors.orange : AppColors.text),
+                    ),
+                    const SizedBox(width: 8),
+                    CountdownRing(secondsLeft: secondsLeft, totalSeconds: replySeconds(visit), size: 20),
+                  ]),
                 ],
               ]),
             ]),

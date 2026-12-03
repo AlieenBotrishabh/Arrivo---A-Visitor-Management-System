@@ -5,6 +5,7 @@ import '../theme.dart';
 import '../utils/format.dart';
 import 'avatar.dart';
 import 'countdown.dart';
+import 'motion.dart';
 import 'status_badge.dart';
 
 /// A visitor on site, with the host-reply countdown.
@@ -23,8 +24,10 @@ class VisitCard extends StatelessWidget {
         final overdue = visit.status == 'ESCALATED' || (visit.waitingForReply && secondsLeft <= 0);
         final escalation = visit.escalation;
 
-        return Container(
-          color: overdue ? AppColors.orangeSoft : null,
+        // Fades to orange when the host's time runs out.
+        return AnimatedContainer(
+          duration: const Duration(milliseconds: 500),
+          color: overdue ? AppColors.orangeSoft : Colors.white,
           padding: const EdgeInsets.all(16),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             _VisitorLine(
@@ -84,15 +87,27 @@ class VisitCard extends StatelessWidget {
       ]);
     }
     final overdue = secondsLeft <= 0;
-    return Text(
-      overdue ? 'No reply from host' : '${formatCountdown(secondsLeft)} left',
-      style: TextStyle(
-        fontWeight: FontWeight.w700,
-        color: overdue ? AppColors.orange : AppColors.text,
-        fontFeatures: const [FontFeature.tabularFigures()],
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      Text(
+        overdue ? 'No reply from host' : '${formatCountdown(secondsLeft)} left',
+        style: TextStyle(
+          fontWeight: FontWeight.w700,
+          color: overdue ? AppColors.orange : AppColors.text,
+          fontFeatures: const [FontFeature.tabularFigures()],
+        ),
       ),
-    );
+      const SizedBox(width: 8),
+      CountdownRing(secondsLeft: secondsLeft, totalSeconds: replySeconds(visit), size: 22),
+    ]);
   }
+}
+
+/// How long the host had to reply (normally 5 minutes).
+int replySeconds(Visit visit) {
+  final arrived = visit.arrivedAt;
+  final deadline = visit.ackDeadline;
+  if (arrived == null || deadline == null) return 300;
+  return deadline.difference(arrived).inSeconds.clamp(1, 3600);
 }
 
 /// A simple visit row: avatar, name, a subtitle and the status.

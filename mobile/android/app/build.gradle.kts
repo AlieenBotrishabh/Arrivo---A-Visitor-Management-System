@@ -70,3 +70,8 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    // Provides the Theme.AppCompat used by LaunchTheme (fingerprint / face unlock dialog).
+    implementation("androidx.appcompat:appcompat:1.7.0")
+}

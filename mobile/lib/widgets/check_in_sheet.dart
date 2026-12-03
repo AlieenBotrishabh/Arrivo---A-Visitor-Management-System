@@ -3,30 +3,33 @@ import 'package:material_ui/material_ui.dart';
 import '../screens/scanner_screen.dart';
 import '../services/api.dart';
 import '../theme.dart';
-import '../utils/feedback.dart';
+import 'motion.dart';
 import 'section.dart';
 
 /// Bottom sheet for checking a visitor in: scan the QR pass or type its code.
 /// Calls POST /api/reception/checkin (QR rules from the design PDF, section 4.2).
-Future<void> showCheckInSheet(BuildContext context, {required VoidCallback onCheckedIn}) {
-  return showModalBottomSheet<void>(
+/// After a check-in, a big animated tick confirms it.
+Future<void> showCheckInSheet(BuildContext context, {required VoidCallback onCheckedIn}) async {
+  final message = await showModalBottomSheet<String>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
-    builder: (_) => _CheckInSheet(onCheckedIn: onCheckedIn),
+    builder: (_) => const _CheckInSheet(),
   );
+  if (message == null || !context.mounted) return;
+  onCheckedIn();
+  await showSuccess(context, message);
 }
 
 class _CheckInSheet extends StatefulWidget {
-  const _CheckInSheet({required this.onCheckedIn});
-
-  final VoidCallback onCheckedIn;
+  const _CheckInSheet();
 
   @override
   State<_CheckInSheet> createState() => _CheckInSheetState();
 }
 
 class _CheckInSheetState extends State<_CheckInSheet> {
+  final _shakeKey = GlobalKey<ShakeState>();
   final _code = TextEditingController();
   bool _busy = false;
   String? _error;
@@ -45,11 +48,7 @@ class _CheckInSheetState extends State<_CheckInSheet> {
     });
     try {
       final result = await Api.post('/reception/checkin', {'qr_token': code.trim()});
-      if (!mounted) return;
-      final messenger = ScaffoldMessenger.of(context);
-      Navigator.pop(context);
-      showMessage(messenger, result['message']);
-      widget.onCheckedIn();
+      if (mounted) Navigator.pop(context, result['message'] as String);
     } on ApiException catch (e) {
       // e.g. "Invalid QR - register as a walk-in."
       if (!mounted) return;
@@ -57,6 +56,7 @@ class _CheckInSheetState extends State<_CheckInSheet> {
         _error = e.message;
         _busy = false;
       });
+      _shakeKey.currentState?.shake();
     }
   }
 
@@ -77,7 +77,15 @@ class _CheckInSheetState extends State<_CheckInSheet> {
         const SizedBox(height: 4),
         const Text('Scan the QR pass, or type the code printed under it.', style: TextStyle(color: AppColors.muted)),
         const SizedBox(height: 20),
-        if (_error != null) ...[ErrorBox(_error!), const SizedBox(height: 16)],
+        AnimatedSize(
+          duration: const Duration(milliseconds: 200),
+          child: _error == null
+              ? const SizedBox(width: double.infinity)
+              : Padding(
+                  padding: const EdgeInsets.only(bottom: 16),
+                  child: Shake(key: _shakeKey, child: ErrorBox(_error!)),
+                ),
+        ),
         FilledButton.icon(
           onPressed: _busy ? null : _scan,
           icon: const Icon(Icons.qr_code_scanner_rounded),
