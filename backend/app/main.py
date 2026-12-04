@@ -11,12 +11,12 @@ from contextlib import asynccontextmanager
 from apscheduler.schedulers.background import BackgroundScheduler
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.config import BACKEND_DIR, settings
 from app.core.errors import ServiceError
-from app.routers import admin, api, auth, host, portal, reception, security
+from app.routers import admin, api, auth, branding, host, manager, portal, reception, reports, security, visits
 from app.services.escalation_service import run_escalation_job
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s:     %(name)s - %(message)s")
@@ -45,12 +45,33 @@ app = FastAPI(title="Arrivo API", lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
 
+@app.middleware("http")
+async def https_and_security_headers(request: Request, call_next):
+    """HTTPS redirect (FORCE_HTTPS=true) and standard security headers on every response.
+
+    Only requests that came through the proxy (Render) as plain http are redirected; the proxy's own
+    health check, which talks to the container directly, is left alone.
+    """
+    if settings.force_https and request.headers.get("x-forwarded-proto") == "http":
+        return RedirectResponse(str(request.url.replace(scheme="https")), status_code=308)
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "same-origin")
+    # Camera only for this site (QR scanning and visitor photos); no microphone or location.
+    response.headers.setdefault("Permissions-Policy", "camera=(self), microphone=(), geolocation=()")
+    if settings.force_https:
+        response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+    return response
+
+
 @app.exception_handler(ServiceError)
 async def service_error(request: Request, error: ServiceError):
     return JSONResponse({"detail": error.message}, status_code=error.status)
 
 
-for router in (auth.router, admin.router, host.router, reception.router, security.router, portal.router, api.router):
+for router in (auth.router, admin.router, branding.router, host.router, manager.router, reception.router,
+               reports.router, security.router, visits.router, portal.router, api.router):
     app.include_router(router)
 
 

@@ -4,6 +4,7 @@ import 'models.dart';
 import 'screens/admin_screen.dart';
 import 'screens/host_screen.dart';
 import 'screens/login_screen.dart';
+import 'screens/manager_screen.dart';
 import 'screens/reception_screen.dart';
 import 'screens/security_screen.dart';
 import 'services/auth.dart';
@@ -13,6 +14,7 @@ Widget homeFor(User user) => switch (user.role) {
       'ADMIN' => const AdminScreen(),
       'RECEPTIONIST' => const ReceptionScreen(),
       'SECURITY' => const SecurityScreen(),
+      'MANAGER' => const ManagerScreen(),
       _ => const HostScreen(),
     };
 

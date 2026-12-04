@@ -1,6 +1,6 @@
 # Arrivo – User Guide
 
-Arrivo helps your company welcome visitors. Hosts invite visitors, visitors register online and get a QR pass, reception checks them in, and the host is told the moment they arrive. If the host doesn't reply within 5 minutes, reception is told who to call instead.
+Arrivo helps your company welcome visitors. Hosts invite visitors, visitors register online and get a QR pass, reception checks the pass, the visitor's government ID and takes their photo, and the host is told the moment they arrive. If the host doesn't reply within 5 minutes, reception is told who to call instead.
 
 **Contents**
 
@@ -96,6 +96,15 @@ If a colleague doesn't reply in time and you are their backup, you get a notific
 
 In **My visits**, click **Check out** next to a visitor who is with you. Reception can also do this.
 
+### Managers
+
+A manager is a host too (**My visits** works the same), with two more pages:
+
+- **My team** – today's visitors for everyone in your department: who is on site now, today's visits, walk-ins waiting for approval and how many visitors each team member has today. It updates every 10 seconds.
+- **Reports** – the report generator, limited to your department (see [Reports](#reports)).
+
+If a visitor for someone in your team waits too long, you get the escalation alert too.
+
 ## 5. Reception
 
 Your page is **Front desk**.
@@ -108,7 +117,17 @@ In the **Scan QR pass** box, do one of these:
 - Or type the code shown under the QR code on the visitor's pass and click **Check in**.
 - Or, under **Expected today**, click **Check in** next to the visitor's name.
 
-The host is told straight away, and the visitor appears on the **Waiting board** with a 5-minute countdown.
+If the pass is valid, the **Verify and check in** window opens. Check-in needs three things (multi-factor check):
+
+1. **QR pass** – already checked (the first step is ticked).
+2. **Government ID** – ask for the visitor's ID card. Choose the **ID type** (Aadhaar, PAN card, Passport, Driving licence, Voter ID or Other) and type the **ID number**. Check that the photo on the card matches the visitor. You can also take a **Photo of the ID** (optional).
+3. **Visitor's photo** – click **Open camera**, ask the visitor to look at the camera and click **Take photo**. If the computer has no camera, click **Choose a photo** instead.
+
+Click **Verify and check in**. The host is told straight away, and the visitor appears on the **Waiting board** with their photo, a green ID chip (for example "Aadhaar •••• 0124") and a 5-minute countdown.
+
+If the visitor has been before, the window shows their photo and ID from last time so you can compare them.
+
+**Privacy:** Arrivo keeps only the last 4 characters of the ID number (plus a code that can tell whether the same ID is shown again). Photos can be seen only by reception, security, the host, the host's manager and administrators.
 
 If check-in fails, you'll see why:
 
@@ -117,6 +136,8 @@ If check-in fails, you'll see why:
 | **Invalid QR - register as a walk-in** | The code doesn't exist. Register the person as a walk-in |
 | **Already checked in at 10:02** | The visitor is already in the building |
 | **Too early, or wrong date - call the host** | The pass works only on the visit date, from 60 minutes before the visit time. Call the host |
+| **That Aadhaar number isn't valid** (or PAN, passport…) | The number was mistyped. Check it against the card. Aadhaar numbers have a built-in check digit, so one wrong digit is caught |
+| **Please take the visitor's photo** | Take the photo before clicking **Verify and check in** |
 
 ### Register a walk-in
 
@@ -124,7 +145,7 @@ If check-in fails, you'll see why:
 2. Click **Send to host for approval**.
 3. The request appears in **Walk-in requests today** as **Pending approval** ("Waiting for host…").
 4. When the host replies (the list updates by itself):
-   - **Approved:** click **Check in**.
+   - **Approved:** click **Check in**, then check their ID and take their photo as above.
    - **Rejected:** the host's reason is shown. Let the visitor know.
 
 ### The waiting board
@@ -152,7 +173,7 @@ Lists today's invited visitors. **Approved** visitors have a **Check in** button
 
 Your page is **Security gate**.
 
-- **Scan QR pass:** check passes at the gate the same way reception does (camera or typed code). Successful scans check the visitor in and alert the host.
+- **Scan QR pass:** check passes at the gate the same way reception does (camera or typed code), then check the visitor's government ID and take their photo. Successful check-ins alert the host.
 - **Visitors on site:** everyone currently in the building, with their host, arrival time and status. This list is view-only.
 - **Expected today:** who is due to arrive today.
 
@@ -160,11 +181,13 @@ Your page is **Security gate**.
 
 You have two pages: **Users & settings** and **Reports**.
 
+Roles you can give: **Employee** (host), **Manager** (host + team view + department reports), **Receptionist**, **Security** and **Admin**. A manager's team is everyone with the same **Department**.
+
 ### Manage staff
 
 The **Staff** table lists everyone who can sign in.
 
-- **Set a backup host:** for each employee, choose a colleague in the **Backup host** list. It saves straight away. The backup host is who reception calls when the employee doesn't reply in time.
+- **Set a backup host:** for each employee or manager, choose a colleague in the **Backup host** list. It saves straight away. The backup host is who reception calls when the employee doesn't reply in time.
 - **Disable or enable an account:** click **Disable** or **Enable**. Disabled staff can't sign in. You can't disable your own account.
 
 ### Add a user
@@ -181,11 +204,23 @@ In **Add user**, fill in **Full name**, **Email**, **Phone**, **Department**, **
 
 Click **Save settings**.
 
+### Company logo
+
+In **Company logo**, click **Upload logo** and choose a PNG or JPEG under 512 KB (a wide logo on a transparent background looks best). The logo appears on the sign-in page, in the sidebar, on visitor pages and passes, in the mobile app and on PDF reports. Click **Remove** to go back to the Arrivo logo.
+
 ### Reports
 
-- **Tiles:** total visits, average waiting time, number of escalations and completed visits.
-- **Waiting time per host:** visits, average wait and escalations for each host.
-- **All visits:** every visit with its status. **Waited** is the time from check-in until the host met the visitor; **Meeting** is the time from then until check-out. An orange warning icon marks escalated visits.
+Administrators see every department; managers see their own.
+
+1. Choose the dates (**Today**, **7 days**, **30 days**, **This month**, or any **From** / **To** dates up to a year), and if you like a **Host**, **Status** or **Type** (invited or walk-in).
+2. The page shows:
+   - **Tiles:** visits, arrived, completed, walk-ins, no-shows, escalations, ID verified, average wait and average meeting time.
+   - **Visits per day** chart and **ID checked at check-in** (which ID types were used).
+   - **Per host:** visits, arrivals, average wait and escalations for each host.
+   - **Visits:** every visit with its status. **Waited** is the time from check-in until the host met the visitor; **Meeting** is the time from then until check-out.
+3. Click **CSV** (for Excel), **PDF** (with your logo, ready to email or print) or **Print**.
+
+In the mobile app, **CSV** and **PDF** open the share menu, so you can send the report by email, WhatsApp or save it to Drive.
 
 ## 8. Visitors
 
@@ -236,6 +271,15 @@ In **My visits**, click the copy icon next to **Registration link** or **Visitor
 
 **The QR code won't scan.**
 Type the code shown under the QR image into the **Scan QR pass** box instead. If the camera doesn't start, check that the browser has permission to use it.
+
+**The camera doesn't start on the website.**
+The browser needs permission to use the camera, and the website must be opened over **https** (or on localhost). Use **Choose a photo** if there is no camera.
+
+**What if the visitor has no government ID?**
+Choose **Other government ID** and enter the number of any photo ID issued by the government. If they have none, call the host; check-in can't be finished without an ID.
+
+**Is the connection secure?**
+Yes. The live site uses **https** with a free SSL certificate, and plain http is sent to https automatically.
 
 **Can I change a visit after inviting someone?**
 Not in this version. Invite them again with the new details. Once they've arrived, you can use **Reschedule**.

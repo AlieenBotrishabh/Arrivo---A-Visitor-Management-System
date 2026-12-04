@@ -1,20 +1,40 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../screens/scanner_screen.dart';
+import '../screens/verify_screen.dart';
 import '../services/api.dart';
 import '../theme.dart';
+import '../utils/feedback.dart';
 import 'motion.dart';
 import 'section.dart';
 
-/// Bottom sheet for checking a visitor in: scan the QR pass or type its code.
-/// Calls POST /api/reception/checkin (QR rules from the design PDF, section 4.2).
-/// After a check-in, a big animated tick confirms it.
+/// Check-in takes three checks (MFA):
+///   1. the QR pass: this sheet scans it or takes its code and asks the server about it
+///      (POST /api/reception/checkin/lookup, QR rules from the design PDF, section 4.2);
+///   2. a government ID and 3. a live photo: asked for on the verify screen.
+/// After the check-in, a big animated tick confirms it.
 Future<void> showCheckInSheet(BuildContext context, {required VoidCallback onCheckedIn}) async {
-  final message = await showModalBottomSheet<String>(
+  final pass = await showModalBottomSheet<PassFound>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
     builder: (_) => const _CheckInSheet(),
+  );
+  if (pass == null || !context.mounted) return;
+  await _verify(context, pass, onCheckedIn);
+}
+
+/// "Check in" button next to a visitor whose pass code we already know.
+Future<void> checkInPass(BuildContext context, String token, {required VoidCallback onCheckedIn}) async {
+  final found = await runAction(context, Api.post('/reception/checkin/lookup', {'qr_token': token}));
+  if (found == null || !context.mounted) return;
+  await _verify(context, PassFound(token, found), onCheckedIn);
+}
+
+Future<void> _verify(BuildContext context, PassFound pass, VoidCallback onCheckedIn) async {
+  final message = await Navigator.push<String>(
+    context,
+    MaterialPageRoute(builder: (_) => VerifyScreen(pass: pass)),
   );
   if (message == null || !context.mounted) return;
   onCheckedIn();
@@ -47,8 +67,8 @@ class _CheckInSheetState extends State<_CheckInSheet> {
       _error = null;
     });
     try {
-      final result = await Api.post('/reception/checkin', {'qr_token': code.trim()});
-      if (mounted) Navigator.pop(context, result['message'] as String);
+      final found = await Api.post('/reception/checkin/lookup', {'qr_token': code.trim()});
+      if (mounted) Navigator.pop(context, PassFound(code.trim(), found));
     } on ApiException catch (e) {
       // e.g. "Invalid QR - register as a walk-in."
       if (!mounted) return;
@@ -75,7 +95,7 @@ class _CheckInSheetState extends State<_CheckInSheet> {
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         const Text('Check in a visitor', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
         const SizedBox(height: 4),
-        const Text('Scan the QR pass, or type the code printed under it.', style: TextStyle(color: AppColors.muted)),
+        const Text('Scan the QR pass, or type the code printed under it. Then check their ID and take a photo.', style: TextStyle(color: AppColors.muted)),
         const SizedBox(height: 20),
         AnimatedSize(
           duration: const Duration(milliseconds: 200),
@@ -113,7 +133,7 @@ class _CheckInSheetState extends State<_CheckInSheet> {
           onPressed: _busy ? null : () => _checkIn(_code.text),
           child: _busy
               ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-              : const Text('Check in'),
+              : const Text('Next: ID and photo'),
         ),
       ]),
     );

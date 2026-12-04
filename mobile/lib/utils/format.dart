@@ -43,3 +43,9 @@ String greeting() {
 /// Date and time in the format the API expects: "2026-11-27T14:30:00".
 String toApiDate(DateTime d) =>
     '${d.year}-${_two(d.month)}-${_two(d.day)}T${_two(d.hour)}:${_two(d.minute)}:00';
+
+/// A date as the reports API expects it: "2026-11-27".
+String toApiDay(DateTime d) => '${d.year}-${_two(d.month)}-${_two(d.day)}';
+
+/// "27 Nov"
+String formatDay(DateTime d) => '${d.day} ${_months[d.month - 1]}';

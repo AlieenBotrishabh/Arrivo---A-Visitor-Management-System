@@ -3,6 +3,7 @@ from datetime import timedelta
 
 from app.core.clock import now
 from app.models import ActivityLog, Notification
+from tests.helpers import checkin_body
 
 
 def test_invite_register_and_check_in(client, users, login):
@@ -26,7 +27,7 @@ def test_invite_register_and_check_in(client, users, login):
 
     # Day of the visit: reception scans the QR.
     reception = login(users["reception"])
-    checked_in = client.post("/api/reception/checkin", json={"qr_token": qr_token}, headers=reception)
+    checked_in = client.post("/api/reception/checkin", json=checkin_body(qr_token), headers=reception)
     assert checked_in.status_code == 200, checked_in.text
     assert checked_in.json()["message"] == "Client from Acme checked in. Waiting for Priya Sharma."
 
@@ -45,7 +46,7 @@ def test_invite_register_and_check_in(client, users, login):
 def test_check_in_sets_the_five_minute_deadline(client, db, users, login, make_visit, reload):
     visit = make_visit()
     reception = login(users["reception"])
-    assert client.post("/api/reception/checkin", json={"qr_token": visit.qr_token}, headers=reception).status_code == 200
+    assert client.post("/api/reception/checkin", json=checkin_body(visit.qr_token), headers=reception).status_code == 200
 
     visit = reload(visit)
     assert visit.status == "CHECKED_IN"
@@ -58,7 +59,7 @@ def test_qr_check_rules(client, users, login, make_visit):
     reception = login(users["reception"])
 
     def scan(token):
-        return client.post("/api/reception/checkin", json={"qr_token": token}, headers=reception)
+        return client.post("/api/reception/checkin", json=checkin_body(token), headers=reception)
 
     assert scan("0" * 32).json()["detail"] == "Invalid QR - register as a walk-in."
 
@@ -79,6 +80,6 @@ def test_qr_check_rules(client, users, login, make_visit):
 def test_security_can_scan_but_employees_cannot(client, users, login, make_visit):
     visit = make_visit()
     priya = login(users["priya"])
-    assert client.post("/api/reception/checkin", json={"qr_token": visit.qr_token}, headers=priya).status_code == 403
+    assert client.post("/api/reception/checkin", json=checkin_body(visit.qr_token), headers=priya).status_code == 403
     security = login(users["security"])
-    assert client.post("/api/reception/checkin", json={"qr_token": visit.qr_token}, headers=security).status_code == 200
+    assert client.post("/api/reception/checkin", json=checkin_body(visit.qr_token), headers=security).status_code == 200

@@ -1,9 +1,13 @@
-import { useEffect, useState } from "react";
-import { Settings, ShieldCheck, UserPlus, Users, UserX } from "lucide-react";
-import { useAction, useApi } from "../../hooks.js";
+import { useEffect, useRef, useState } from "react";
+import { ImageUp, Settings, ShieldCheck, Trash2, UserPlus, Users, UserX } from "lucide-react";
+import { reloadEverywhere, useAction, useApi } from "../../hooks.js";
 import { useAuth } from "../../auth.jsx";
-import { Card, Field, Loading, PageHeader, Stat } from "../../components/ui.jsx";
+import { BrandMark, Card, Field, Loading, PageHeader, Stat } from "../../components/ui.jsx";
+import { useToast } from "../../components/Toast.jsx";
 import { humanize } from "../../utils.js";
+
+// Roles that can host visitors (and be someone's backup host).
+const HOST_ROLES = ["EMPLOYEE", "MANAGER"];
 
 const EMPTY_USER = { full_name: "", email: "", password: "", phone: "", role: "EMPLOYEE", department: "", backup_user_id: "" };
 
@@ -14,7 +18,7 @@ export default function AdminUsers() {
 
   if (!users) return <Loading error={error} />;
 
-  const employees = users.filter((u) => u.role === "EMPLOYEE" && u.is_active);
+  const employees = users.filter((u) => HOST_ROLES.includes(u.role) && u.is_active);
 
   return (
     <>
@@ -50,7 +54,7 @@ export default function AdminUsers() {
                     </td>
                     <td>{humanize(u.role)}</td>
                     <td>
-                      {u.role === "EMPLOYEE" ? (
+                      {HOST_ROLES.includes(u.role) ? (
                         <select
                           className="compact"
                           value={u.backup_user_id ?? ""}
@@ -88,6 +92,7 @@ export default function AdminUsers() {
 
         <div className="stack">
           <AddUserForm employees={employees} run={run} />
+          <LogoForm />
           <SettingsForm />
         </div>
       </div>
@@ -121,6 +126,7 @@ function AddUserForm({ employees, run }) {
           <Field label="Role">
             <select value={form.role} onChange={set("role")}>
               <option value="EMPLOYEE">Employee</option>
+              <option value="MANAGER">Manager</option>
               <option value="RECEPTIONIST">Receptionist</option>
               <option value="SECURITY">Security</option>
               <option value="ADMIN">Admin</option>
@@ -172,6 +178,49 @@ function SettingsForm() {
         </Field>
         <button className="btn btn-primary btn-block">Save settings</button>
       </form>
+    </Card>
+  );
+}
+
+// Company logo: shown in the sidebar, on the login and visitor pages, and on PDF reports.
+function LogoForm() {
+  const { data } = useApi("/settings");
+  const run = useAction(() => reloadEverywhere("/settings"));
+  const toast = useToast();
+  const fileRef = useRef(null);
+
+  function upload(e) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    if (!["image/png", "image/jpeg"].includes(file.type)) return toast("Please choose a PNG or JPEG image.", "error");
+    if (file.size > 512 * 1024) return toast("Please use a logo smaller than 512 KB.", "error");
+    const reader = new FileReader();
+    reader.onload = () => run("/branding/logo", { image: reader.result }, "PUT");
+    reader.readAsDataURL(file);
+  }
+
+  if (!data) return null;
+  return (
+    <Card title="Company logo" icon={ImageUp}>
+      <div className="logo-preview">
+        <BrandMark logoUrl={data.logo_url} size={56} />
+        <div className="small muted">
+          {data.logo_url ? "Shown on every page, the visitor pass and PDF reports." : "No logo yet: the Arrivo mark is shown."}
+          <div>PNG or JPEG, up to 512 KB. A wide logo on a transparent background looks best.</div>
+        </div>
+      </div>
+      <div className="row mt-3">
+        <button className="btn btn-outline btn-sm" onClick={() => fileRef.current.click()}>
+          <ImageUp size={15} /> {data.logo_url ? "Change logo" : "Upload logo"}
+        </button>
+        {data.logo_url && (
+          <button className="btn btn-danger-outline btn-sm" onClick={() => run("/branding/logo", undefined, "DELETE")}>
+            <Trash2 size={15} /> Remove
+          </button>
+        )}
+      </div>
+      <input ref={fileRef} type="file" accept="image/png,image/jpeg" hidden onChange={upload} />
     </Card>
   );
 }

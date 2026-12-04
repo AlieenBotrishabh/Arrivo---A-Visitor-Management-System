@@ -1,4 +1,4 @@
-"""Employee (host): my visits, invitations, walk-in approvals and replies to arrival alerts."""
+"""Employee or manager (host): my visits, invitations, walk-in approvals and replies to arrival alerts."""
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
@@ -9,7 +9,7 @@ from app.schemas.visit import ActionIn, InviteIn, RejectIn
 from app.services import dashboard_service, visit_service
 
 router = APIRouter(prefix="/api/host", tags=["host"])
-employee = require_role("EMPLOYEE")
+employee = require_role("EMPLOYEE", "MANAGER")
 
 
 @router.get("")

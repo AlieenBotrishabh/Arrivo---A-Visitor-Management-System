@@ -52,4 +52,4 @@ def test_settings_are_saved(client, users, login):
     assert client.get("/api/settings").json()["ack_timeout_minutes"] == 5  # default
     new = {"company_name": "Acme Corp", "ack_timeout_minutes": 3, "qr_valid_before_minutes": 30}
     assert client.put("/api/settings", json=new, headers=admin).status_code == 200
-    assert client.get("/api/settings").json() == new
+    assert client.get("/api/settings").json() == {**new, "logo_url": None}

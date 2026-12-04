@@ -1,6 +1,7 @@
 import { CalendarClock, QrCode, Users } from "lucide-react";
-import { useAction, useApi } from "../../hooks.js";
+import { useApi } from "../../hooks.js";
 import { Card, Empty, Loading, PageHeader, Stat, StatusBadge } from "../../components/ui.jsx";
+import { useCheckIn } from "../../components/CheckIn.jsx";
 import QrScanner from "../../components/QrScanner.jsx";
 import WaitingBoard from "../../components/WaitingBoard.jsx";
 import { formatTime } from "../../utils.js";
@@ -8,14 +9,15 @@ import { formatTime } from "../../utils.js";
 // Security guard: scan passes at the gate; everything else is read-only.
 export default function SecurityDashboard() {
   const { data, error, reload } = useApi("/security", 10000);
-  const run = useAction(reload);
+  const { start: checkIn, dialog: checkInDialog } = useCheckIn(reload);
 
   if (!data) return <Loading error={error} />;
   const { board, expected } = data;
 
   return (
     <>
-      <PageHeader title="Security gate" subtitle="Verify passes and see who is on site." />
+      <PageHeader title="Security gate" subtitle="Verify passes, IDs and faces, and see who is on site." />
+      {checkInDialog}
 
       <div className="stats">
         <Stat icon={Users} label="Visitors on site" value={board.length} tone="success" />
@@ -24,7 +26,7 @@ export default function SecurityDashboard() {
 
       <div className="grid grid-side">
         <Card title="Scan QR pass" icon={QrCode}>
-          <QrScanner onCheckIn={(token) => run("/reception/checkin", { qr_token: token })} />
+          <QrScanner onCheckIn={checkIn} />
         </Card>
 
         <div className="stack">

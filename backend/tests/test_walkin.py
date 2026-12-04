@@ -1,5 +1,6 @@
 """Walk-in approval (design PDF, section 4.3)."""
 from app.models import Visitor
+from tests.helpers import checkin_body
 
 WALK_IN = {"full_name": "Ken Lobo", "company": "Quickship", "phone": "9866666666", "purpose": "Parcel delivery"}
 
@@ -18,7 +19,7 @@ def test_host_approves_and_reception_checks_in(client, users, login):
     # Reception's next poll shows "approved" with a QR token to check in with.
     walk_ins = client.get("/api/reception", headers=reception).json()["walk_ins"]
     assert walk_ins[0]["status"] == "APPROVED"
-    checked_in = client.post("/api/reception/checkin", json={"qr_token": walk_ins[0]["qr_token"]}, headers=reception)
+    checked_in = client.post("/api/reception/checkin", json=checkin_body(walk_ins[0]["qr_token"]), headers=reception)
     assert checked_in.status_code == 200
 
 

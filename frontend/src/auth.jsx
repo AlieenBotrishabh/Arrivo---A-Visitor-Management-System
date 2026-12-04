@@ -7,6 +7,7 @@ export const HOME = {
   RECEPTIONIST: "/reception",
   SECURITY: "/security",
   EMPLOYEE: "/host",
+  MANAGER: "/host", // a manager is a host too, with a Team page and Reports
 };
 
 const AuthContext = createContext(null);

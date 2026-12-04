@@ -104,7 +104,7 @@ class _ReceptionScreenState extends State<ReceptionScreen> with AutoRefresh {
             alignment: Alignment.centerLeft,
             child: FilledButton(
               style: AppButtons.small,
-              onPressed: () => _post('/reception/checkin', {'qr_token': v.qrToken}),
+              onPressed: () => checkInPass(context, v.qrToken!, onCheckedIn: refresh),
               child: const Text('Check in'),
             ),
           ),
@@ -176,7 +176,7 @@ class _ReceptionScreenState extends State<ReceptionScreen> with AutoRefresh {
                         alignment: Alignment.centerLeft,
                         child: FilledButton(
                           style: AppButtons.small,
-                          onPressed: () => _post('/reception/checkin', {'qr_token': v.qrToken}),
+                          onPressed: () => checkInPass(context, v.qrToken!, onCheckedIn: refresh),
                           child: const Text('Check in'),
                         ),
                       )

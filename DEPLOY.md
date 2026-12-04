@@ -80,6 +80,31 @@ Render deploys from a GitHub repository (it can be private).
    and sign in as the administrator. Add your staff under **Users & settings**.
 
 **Updating later:** push to GitHub (`git add . && git commit -m "..." && git push`); Render redeploys.
+On start it runs `python -m app.seed`, which adds new tables and columns to the database by itself,
+so you don't need to change the database by hand after an update.
+
+### HTTPS (SSL certificate)
+
+Render gives every web service a free SSL certificate and renews it automatically, so
+`https://<your-app>.onrender.com` is secure with nothing to buy or install. Render also redirects
+`http://` to `https://`. (Check it any time: click the padlock in the browser's address bar.)
+Arrivo adds:
+
+- `FORCE_HTTPS=true` (set in `render.yaml`): browsers are told to always use https for the site (HSTS,
+  one year), and any plain-http request that still reaches the app is redirected to https.
+- Security headers on every response (no MIME sniffing, no framing, a strict referrer policy, and the
+  camera allowed only for Arrivo itself).
+- `COOKIE_SECURE=true`: the sign-in cookie is only sent over https.
+
+If you created the service before these settings existed, add `FORCE_HTTPS` = `true` under Render →
+arrivo → **Environment** (or click **Manual sync** on the Blueprint).
+
+**Own domain (optional):** Render → arrivo → **Settings → Custom Domains → Add**, then add the DNS
+record Render shows at your domain registrar. Render issues the certificate for it automatically.
+Update `WEB_URL` to the new address.
+
+The webcam on the check-in page only works over https (or on localhost), which is another reason to
+keep `FORCE_HTTPS` on.
 
 ### Email on Render (Brevo)
 

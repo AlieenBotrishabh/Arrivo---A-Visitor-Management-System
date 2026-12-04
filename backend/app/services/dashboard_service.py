@@ -5,7 +5,8 @@ from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.clock import now
-from app.models import Escalation, HostAction, Notification, User, Visit
+from app.models import Escalation, HostAction, Notification, User, Visit, VisitVerification
+from app.models.user import HOST_ROLES
 from app.schemas.user import user_out
 from app.schemas.visit import notification_out, visit_out
 
@@ -13,13 +14,14 @@ ON_SITE = ("CHECKED_IN", "ESCALATED", "WITH_HOST")
 WAITING = ("CHECKED_IN", "ESCALATED")
 
 
-def _visits():
+def visits_query():
     """SELECT visits, loading everything visit_out() needs in a few queries."""
     return select(Visit).options(
         selectinload(Visit.visitor),
         selectinload(Visit.host),
         selectinload(Visit.escalation),
         selectinload(Visit.host_actions).selectinload(HostAction.delegate_to),
+        selectinload(Visit.verification).selectinload(VisitVerification.verifier),
     )
 
 
@@ -33,19 +35,31 @@ def _list(db: Session, query) -> list[dict]:
 
 
 def active_employees(db: Session) -> list[User]:
+    """Everyone who can host visitors (employees and managers)."""
     return db.scalars(
-        select(User).where(User.role == "EMPLOYEE", User.is_active.is_(True)).order_by(User.full_name)
+        select(User).where(User.role.in_(HOST_ROLES), User.is_active.is_(True)).order_by(User.full_name)
+    ).all()
+
+
+def team_of(db: Session, manager: User) -> list[User]:
+    """The hosts in a manager's department (just the manager if no department is set)."""
+    if not manager.department:
+        return [manager]
+    return db.scalars(
+        select(User)
+        .where(User.role.in_(HOST_ROLES), User.is_active.is_(True), User.department == manager.department)
+        .order_by(User.full_name)
     ).all()
 
 
 def on_site(db: Session) -> list[dict]:
     """The waiting board: visitors waiting for a host or with their host."""
-    return _list(db, _visits().where(Visit.status.in_(ON_SITE)).order_by(Visit.arrived_at))
+    return _list(db, visits_query().where(Visit.status.in_(ON_SITE)).order_by(Visit.arrived_at))
 
 
 def expected_today(db: Session, invited_only: bool = False) -> list[dict]:
     start, end = _today()
-    query = _visits().where(
+    query = visits_query().where(
         Visit.status.in_(("INVITED", "APPROVED")),
         Visit.expected_arrival >= start,
         Visit.expected_arrival < end,
@@ -57,7 +71,7 @@ def expected_today(db: Session, invited_only: bool = False) -> list[dict]:
 
 def reception(db: Session) -> dict:
     start, end = _today()
-    walk_ins = _visits().where(
+    walk_ins = visits_query().where(
         Visit.visit_type == "WALK_IN",
         Visit.status.in_(("PENDING_APPROVAL", "APPROVED", "REJECTED")),
         Visit.expected_arrival >= start,
@@ -74,12 +88,12 @@ def reception(db: Session) -> dict:
 def host(db: Session, user: User) -> dict:
     # Visitors waiting for me, or for me as the backup host after an escalation.
     alerts = (
-        _visits()
+        visits_query()
         .outerjoin(Escalation, Escalation.visit_id == Visit.id)
         .where(Visit.status.in_(WAITING), or_(Visit.host_id == user.id, Escalation.backup_user_id == user.id))
         .order_by(Visit.arrived_at)
     )
-    mine = _visits().where(Visit.host_id == user.id)
+    mine = visits_query().where(Visit.host_id == user.id)
     return {
         "alerts": _list(db, alerts),
         "approvals": _list(db, mine.where(Visit.status == "PENDING_APPROVAL").order_by(Visit.expected_arrival)),
@@ -88,33 +102,24 @@ def host(db: Session, user: User) -> dict:
     }
 
 
-def reports(db: Session) -> dict:
-    # Per host: visits that arrived, average wait (MySQL's wait_seconds column) and escalations.
-    stats = db.execute(
-        select(
-            Visit.host_id,
-            func.count(Visit.id),
-            func.avg(Visit.wait_seconds),
-            func.count(Escalation.id),
-        )
-        .outerjoin(Escalation, Escalation.visit_id == Visit.id)
-        .where(Visit.arrived_at.is_not(None))
-        .group_by(Visit.host_id)
-    ).all()
-    by_host = {host_id: (count, avg, escalated) for host_id, count, avg, escalated in stats}
-
-    per_host = []
-    for employee in active_employees(db):
-        count, avg, escalated = by_host.get(employee.id, (0, None, 0))
-        per_host.append({
-            "host": user_out(employee),
-            "visits": count,
-            "avg_wait_seconds": float(avg) if avg is not None else None,
-            "escalated": escalated,
-        })
-
-    recent = _visits().order_by(Visit.expected_arrival.desc()).limit(200)
-    return {"visits": _list(db, recent), "per_host": per_host}
+def team(db: Session, manager: User) -> dict:
+    """Manager's view: today's visitors for everyone in their department."""
+    members = team_of(db, manager)
+    ids = [m.id for m in members]
+    start, end = _today()
+    today = visits_query().where(Visit.host_id.in_(ids), Visit.expected_arrival >= start, Visit.expected_arrival < end)
+    visits_today = _list(db, today.order_by(Visit.expected_arrival))
+    counts = {m.id: 0 for m in members}
+    for v in visits_today:
+        counts[v["host_id"]] = counts.get(v["host_id"], 0) + 1
+    return {
+        "department": manager.department or "",
+        "on_site": _list(db, visits_query().where(Visit.host_id.in_(ids), Visit.status.in_(ON_SITE))
+                         .order_by(Visit.arrived_at)),
+        "pending": [v for v in visits_today if v["status"] == "PENDING_APPROVAL"],
+        "today": visits_today,
+        "members": [{**user_out(m), "visits_today": counts[m.id]} for m in members],
+    }
 
 
 # ---------------------------------------------------------------- notifications

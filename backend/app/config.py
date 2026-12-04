@@ -27,6 +27,9 @@ class Settings(BaseSettings):
     jwt_expire_hours: int = 12
 
     cookie_secure: bool = False  # set true when the site is served over https
+    # HTTPS (SSL). The host (e.g. Render) provides the certificate; with FORCE_HTTPS=true any plain
+    # http request is redirected to https and browsers are told to always use https (HSTS).
+    force_https: bool = False
 
     # Demo accounts created by `python -m app.seed`
     demo_mode: bool = True  # list the demo accounts on the login screen

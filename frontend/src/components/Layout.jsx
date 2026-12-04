@@ -1,18 +1,24 @@
 import { Navigate, NavLink, Outlet } from "react-router-dom";
-import { BarChart3, CalendarCheck, ConciergeBell, LogOut, ShieldCheck, Users } from "lucide-react";
+import { BarChart3, CalendarCheck, ConciergeBell, LogOut, ShieldCheck, UsersRound, Users } from "lucide-react";
 import { useAuth } from "../auth.jsx";
 import { useApi } from "../hooks.js";
 import { humanize, initials } from "../utils.js";
+import { BrandMark } from "./ui.jsx";
 
 // Sidebar links for each role.
 const NAV = {
   ADMIN: [
     { to: "/admin", label: "Users & settings", icon: Users },
-    { to: "/admin/reports", label: "Reports", icon: BarChart3 },
+    { to: "/reports", label: "Reports", icon: BarChart3 },
   ],
   RECEPTIONIST: [{ to: "/reception", label: "Front desk", icon: ConciergeBell }],
   SECURITY: [{ to: "/security", label: "Gate", icon: ShieldCheck }],
   EMPLOYEE: [{ to: "/host", label: "My visits", icon: CalendarCheck }],
+  MANAGER: [
+    { to: "/host", label: "My visits", icon: CalendarCheck },
+    { to: "/team", label: "My team", icon: UsersRound },
+    { to: "/reports", label: "Reports", icon: BarChart3 },
+  ],
 };
 
 // Page frame for signed-in staff: sidebar on the left, page on the right.
@@ -26,7 +32,7 @@ export default function Layout() {
     <div className="app">
       <aside className="sidebar">
         <div className="brand">
-          <div className="brand-logo">A</div>
+          <BrandMark logoUrl={settings?.logo_url} />
           <div>
             <div className="brand-name">Arrivo</div>
             <div className="brand-company">{settings?.company_name}</div>

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { AlertTriangle, CalendarClock, Clock, Footprints, QrCode, UserPlus, Users } from "lucide-react";
 import { useAction, useApi } from "../../hooks.js";
 import { Card, Empty, Field, Loading, PageHeader, Stat, StatusBadge } from "../../components/ui.jsx";
+import { useCheckIn } from "../../components/CheckIn.jsx";
 import QrScanner from "../../components/QrScanner.jsx";
 import WaitingBoard from "../../components/WaitingBoard.jsx";
 import { formatTime } from "../../utils.js";
@@ -9,14 +10,16 @@ import { formatTime } from "../../utils.js";
 export default function ReceptionDashboard() {
   const { data, error, reload } = useApi("/reception", 10000);
   const run = useAction(reload);
+  // Scan or click "Check in" -> the pass is checked -> a window asks for the ID and a photo.
+  const { start: checkIn, dialog: checkInDialog } = useCheckIn(reload);
 
   if (!data) return <Loading error={error} />;
   const { board, walk_ins, expected, hosts } = data;
-  const checkIn = (token) => run("/reception/checkin", { qr_token: token });
 
   return (
     <>
       <PageHeader title="Front desk" subtitle="Check visitors in, register walk-ins and watch the waiting board." />
+      {checkInDialog}
 
       <div className="stats">
         <Stat icon={Clock} label="Waiting for host" value={board.filter((v) => v.status === "CHECKED_IN").length} tone="info" />

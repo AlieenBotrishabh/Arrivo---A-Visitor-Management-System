@@ -7,6 +7,7 @@ Run from the backend folder:
 import argparse
 from datetime import timedelta
 
+from app import migrate
 from app.config import settings
 from app.core.clock import now
 from app.core.security import hash_password
@@ -20,6 +21,8 @@ def create_tables(reset: bool = False) -> None:
     if reset:
         Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
+    for note in migrate.upgrade(engine):  # changes to tables made by an older version
+        print(note)
 
 
 def add_demo_data(db) -> bool:
@@ -44,6 +47,7 @@ def add_demo_data(db) -> bool:
     staff("Sam Security", "security@arrivo.test", "9800000003", "SECURITY", "Security")
     priya = staff("Priya Sharma", "priya@arrivo.test", "9811122233", "EMPLOYEE", "Sales")
     ravi = staff("Ravi Kumar", "ravi@arrivo.test", "9876543210", "EMPLOYEE", "Sales")
+    staff("Vikram Mehta", "manager@arrivo.test", "9800000004", "MANAGER", "Sales")
     db.flush()
     priya.backup_user_id = ravi.id
     ravi.backup_user_id = priya.id

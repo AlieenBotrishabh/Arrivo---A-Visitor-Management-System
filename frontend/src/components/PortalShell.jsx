@@ -1,12 +1,15 @@
 import { AlertCircle } from "lucide-react";
+import { useApi } from "../hooks.js";
+import { BrandMark } from "./ui.jsx";
 
-// Simple centered frame for the visitor pages (no login, no sidebar).
+// Simple centered frame for the visitor pages (no login, no sidebar), with the company's logo.
 export default function PortalShell({ children }) {
+  const { data: settings } = useApi("/settings");
   return (
     <div className="portal">
       <div className="portal-brand">
-        <div className="brand-logo">A</div>
-        Arrivo
+        <BrandMark logoUrl={settings?.logo_url} />
+        {settings?.company_name || "Arrivo"}
       </div>
       <div className="portal-card">{children}</div>
     </div>

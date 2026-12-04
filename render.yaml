@@ -20,6 +20,10 @@ services:
         generateValue: true
       - key: COOKIE_SECURE
         value: "true"
+      # HTTPS: Render gives the site a free SSL certificate and renews it.
+      # FORCE_HTTPS redirects any http request to https and turns on HSTS.
+      - key: FORCE_HTTPS
+        value: "true"
       # Your Render address, e.g. https://arrivo.onrender.com (used in email links)
       - key: WEB_URL
         sync: false

@@ -1,5 +1,5 @@
--- Arrivo (Basic) - MySQL 8.0 schema (design PDF, Appendix A, plus password_resets).
--- Generated from backend/app/models. The easy way to create everything is:  python -m app.setup_db
+-- Arrivo - MySQL 8.0 schema (design PDF, Appendix A, plus password_resets, visit_verifications
+-- and stored_files). Generated from backend/app/models. The easy way to create everything is:  python -m app.setup_db
 -- To run this file by hand instead:  mysql -u root -p < sql/schema.sql
 
 CREATE DATABASE IF NOT EXISTS arrivo DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
@@ -12,13 +12,21 @@ CREATE TABLE settings (
 	PRIMARY KEY (setting_key)
 ) ENGINE=InnoDB;
 
+CREATE TABLE stored_files (
+	file_key VARCHAR(60) NOT NULL, 
+	content_type VARCHAR(40) NOT NULL, 
+	data MEDIUMBLOB NOT NULL, 
+	updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, 
+	PRIMARY KEY (file_key)
+) ENGINE=InnoDB;
+
 CREATE TABLE users (
 	id INTEGER UNSIGNED NOT NULL AUTO_INCREMENT, 
 	full_name VARCHAR(120) NOT NULL, 
 	email VARCHAR(190) NOT NULL, 
 	phone VARCHAR(20), 
 	password_hash VARCHAR(255) NOT NULL, 
-	`role` ENUM('ADMIN','RECEPTIONIST','SECURITY','EMPLOYEE') NOT NULL DEFAULT 'EMPLOYEE', 
+	`role` ENUM('ADMIN','RECEPTIONIST','SECURITY','EMPLOYEE','MANAGER') NOT NULL DEFAULT 'EMPLOYEE', 
 	department VARCHAR(80), 
 	backup_user_id INTEGER UNSIGNED, 
 	is_active BOOL NOT NULL DEFAULT 1, 
@@ -156,6 +164,26 @@ CREATE TABLE notifications (
 ) ENGINE=InnoDB;
 CREATE INDEX ix_notif_user ON notifications (user_id, is_read);
 
+CREATE TABLE visit_verifications (
+	id INTEGER UNSIGNED NOT NULL AUTO_INCREMENT, 
+	visit_id INTEGER UNSIGNED NOT NULL, 
+	id_type ENUM('AADHAAR','PAN','PASSPORT','DRIVING_LICENCE','VOTER_ID','OTHER') NOT NULL, 
+	id_last4 VARCHAR(4) NOT NULL, 
+	id_hash CHAR(64) NOT NULL, 
+	visitor_photo MEDIUMBLOB NOT NULL, 
+	photo_type VARCHAR(20) NOT NULL, 
+	id_photo MEDIUMBLOB, 
+	id_photo_type VARCHAR(20), 
+	verified_by INTEGER UNSIGNED NOT NULL, 
+	verified_at DATETIME NOT NULL, 
+	created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, 
+	PRIMARY KEY (id), 
+	UNIQUE (visit_id), 
+	CONSTRAINT fk_verifications_visit FOREIGN KEY(visit_id) REFERENCES visits (id) ON DELETE CASCADE, 
+	CONSTRAINT fk_verifications_user FOREIGN KEY(verified_by) REFERENCES users (id)
+) ENGINE=InnoDB;
+
+-- Default settings (Appendix A seed data).
 INSERT INTO settings (setting_key, setting_value) VALUES
   ('ack_timeout_minutes', '5'),
   ('company_name', 'Your Company'),

@@ -1,4 +1,4 @@
-"""Administrator: users, backup hosts, settings and reports."""
+"""Administrator: users, backup hosts and settings. (Reports: reports.py, logo: branding.py.)"""
 from fastapi import APIRouter, Depends
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -8,7 +8,7 @@ from app.database import get_db
 from app.models import User
 from app.schemas.user import UserIn, UserPatch, user_out
 from app.schemas.visit import SettingsIn
-from app.services import dashboard_service, settings_service, user_service
+from app.services import branding_service, settings_service, user_service
 from app.services.notify_service import log_activity
 
 router = APIRouter(prefix="/api", tags=["admin"])
@@ -34,8 +34,8 @@ def update_user(user_id: int, data: UserPatch, db: Session = Depends(get_db), ad
 
 @router.get("/settings")
 def get_settings(db: Session = Depends(get_db)):
-    """Public: the visitor pages show the company name."""
-    return settings_service.get_settings(db)
+    """Public: the login and visitor pages show the company name and logo."""
+    return {**settings_service.get_settings(db), "logo_url": branding_service.logo_url(db)}
 
 
 @router.put("/settings")
@@ -45,7 +45,3 @@ def save_settings(data: SettingsIn, db: Session = Depends(get_db), admin: User =
     db.commit()
     return {"message": "Settings saved."}
 
-
-@router.get("/reports")
-def reports(db: Session = Depends(get_db), admin: User = Depends(admin_only)):
-    return dashboard_service.reports(db)

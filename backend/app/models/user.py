@@ -6,7 +6,9 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.database import Base
 from app.models.common import UInt, created_at_column, updated_at_column
 
-ROLES = ("ADMIN", "RECEPTIONIST", "SECURITY", "EMPLOYEE")
+ROLES = ("ADMIN", "RECEPTIONIST", "SECURITY", "EMPLOYEE", "MANAGER")
+# Roles that can host visitors. A manager is a host who also sees their department's visits and reports.
+HOST_ROLES = ("EMPLOYEE", "MANAGER")
 
 
 class User(Base):

@@ -138,8 +138,9 @@ class _VisitorLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final verification = visit.verification;
     return Row(children: [
-      Avatar(name: visit.visitorName),
+      VisitorPhoto(name: visit.visitorName, photoUrl: verification?.photoUrl),
       const SizedBox(width: 12),
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -151,6 +152,10 @@ class _VisitorLine extends StatelessWidget {
           ),
           const SizedBox(height: 2),
           Text(subtitle, style: const TextStyle(color: AppColors.muted, fontSize: 12.5)),
+          if (verification != null) ...[
+            const SizedBox(height: 4),
+            IdChip(label: verification.idLabel, number: verification.idNumber),
+          ],
         ]),
       ),
       const SizedBox(width: 8),

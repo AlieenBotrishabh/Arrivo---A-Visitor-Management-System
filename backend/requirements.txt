@@ -8,6 +8,7 @@ bcrypt                # password hashing
 pyjwt                 # sign-in tokens
 apscheduler>=3.10,<4  # 30-second escalation job
 qrcode[pil]
+fpdf2                 # PDF reports
 
 # tests
 pytest

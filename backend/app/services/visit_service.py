@@ -11,8 +11,10 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.core.clock import now, to_local
 from app.core.errors import ServiceError
-from app.models import Escalation, HostAction, User, Visit, Visitor
-from app.schemas.visit import ActionIn, InviteIn, RegisterIn, WalkInIn, host_note
+from app.models import Escalation, HostAction, User, Visit, VisitVerification, Visitor
+from app.models.user import HOST_ROLES
+from app.schemas.visit import ActionIn, CheckInIn, InviteIn, RegisterIn, WalkInIn, host_note
+from app.services import id_service
 from app.services.notify_service import log_activity, notify_reception, notify_user, send_email
 from app.services.qr_service import new_token
 from app.services.settings_service import get_settings
@@ -108,7 +110,7 @@ def register_visitor(db: Session, visit: Visit, data: RegisterIn) -> Visit:
 # ---------------------------------------------------------------- walk-ins (4.3)
 def create_walk_in(db: Session, receptionist: User, data: WalkInIn) -> Visit:
     host = db.get(User, data.host_id)
-    if host is None or not host.is_active or host.role != "EMPLOYEE":
+    if host is None or not host.is_active or host.role not in HOST_ROLES:
         raise ServiceError("Please choose a host.")
 
     visit = Visit(
@@ -178,9 +180,9 @@ def reject_walk_in(db: Session, visit: Visit, host: User, reason: str) -> None:
                    f"Reason: {visit.rejection_reason}")
 
 
-# ---------------------------------------------------------------- QR check-in (4.2)
-def check_in(db: Session, qr_token: str, staff: User) -> Visit:
-    """QR check rules from the design PDF, section 4.2."""
+# ---------------------------------------------------------------- check-in (4.2) with ID verification
+def _visit_for_check_in(db: Session, qr_token: str) -> Visit:
+    """The visit for this QR pass, if it can be checked in now (rules from the design PDF, section 4.2)."""
     visit = db.scalar(select(Visit).where(Visit.qr_token == qr_token.strip()))
     if visit is None:
         raise ServiceError("Invalid QR - register as a walk-in.")
@@ -189,24 +191,72 @@ def check_in(db: Session, qr_token: str, staff: User) -> Visit:
             raise ServiceError(f"Already checked in at {visit.arrived_at:%H:%M}.")
         raise ServiceError(f"Can't check in: visit is {visit.status.replace('_', ' ').lower()}.")
 
-    config = get_settings(db)
     t = now()
-    earliest = visit.expected_arrival - timedelta(minutes=config["qr_valid_before_minutes"])
+    earliest = visit.expected_arrival - timedelta(minutes=get_settings(db)["qr_valid_before_minutes"])
     if visit.expected_arrival.date() != t.date() or t < earliest:
         raise ServiceError("Too early, or wrong date - call the host.")
+    return visit
 
+
+def look_up_pass(db: Session, qr_token: str) -> tuple[Visit, VisitVerification | None]:
+    """Step 1 of check-in: is the pass valid? Also returns the ID shown on the visitor's last visit."""
+    visit = _visit_for_check_in(db, qr_token)
+    return visit, _last_verification(db, visit)
+
+
+def _last_verification(db: Session, visit: Visit) -> VisitVerification | None:
+    if visit.visitor_id is None:
+        return None
+    return db.scalar(
+        select(VisitVerification)
+        .join(Visit, Visit.id == VisitVerification.visit_id)
+        .where(Visit.visitor_id == visit.visitor_id, Visit.id != visit.id)
+        .order_by(VisitVerification.verified_at.desc())
+        .limit(1)
+    )
+
+
+def check_in(db: Session, data: CheckInIn, staff: User) -> tuple[Visit, str]:
+    """Step 2: three checks before the visitor is let in - the QR pass, a government ID seen by
+    reception and a live photo. Returns the visit and a note on whether the ID matches the last visit."""
+    visit = _visit_for_check_in(db, data.qr_token)
+    if data.id_type is None:
+        raise ServiceError("Check-in now needs the visitor's government ID and photo. Please update the Arrivo app.")
+
+    number = id_service.clean_id(data.id_type, data.id_number)
+    photo, photo_type = id_service.read_image(data.visitor_photo, "visitor's photo")
+    id_photo, id_photo_type = (id_service.read_image(data.id_photo, "photo of the ID")
+                               if data.id_photo else (None, None))
+    fingerprint = id_service.id_hash(data.id_type, number)
+
+    previous = _last_verification(db, visit)
+    note = ""
+    if previous and previous.id_type == data.id_type:
+        label = id_service.ID_LABELS[data.id_type]
+        note = ("ID matches their last visit." if previous.id_hash == fingerprint
+                else f"Note: a different {label} was shown on {previous.verified_at:%d %b}.")
+
+    config = get_settings(db)
+    t = now()
+    visit.verification = VisitVerification(
+        id_type=data.id_type, id_last4=number[-4:], id_hash=fingerprint,
+        visitor_photo=photo, photo_type=photo_type, id_photo=id_photo, id_photo_type=id_photo_type,
+        verified_by=staff.id, verified_at=t,
+    )
     visit.status = "CHECKED_IN"
     visit.arrived_at = t
     visit.ack_deadline = t + timedelta(minutes=config["ack_timeout_minutes"])
     notify_user(db, visit.host, visit, "ARRIVAL", f"{visitor_name(visit)} has arrived at reception")
-    log_activity(db, staff, visit, "VISIT_CHECKED_IN")
+    log_activity(db, staff, visit, "VISIT_CHECKED_IN", id_type=data.id_type, id_last4=number[-4:],
+                 id_matches_last_visit=(previous.id_hash == fingerprint) if previous else None)
     db.commit()
 
     send_email(visit.host.email, f"{visitor_name(visit)} has arrived",
                f"{visitor_name(visit)} is waiting at reception for '{visit.purpose}'.\n"
+               f"Their {id_service.ID_LABELS[data.id_type]} was checked and their photo taken at check-in.\n"
                f"Please reply in Arrivo within {config['ack_timeout_minutes']} minutes "
                "(Coming now, Send to meeting room, Delegate or Reschedule).")
-    return visit
+    return visit, note
 
 
 # ---------------------------------------------------------------- host replies (4.4)
@@ -230,7 +280,7 @@ def host_action(db: Session, visit: Visit, user: User, data: ActionIn) -> str:
         _acknowledge(visit, user)
     elif data.action == "DELEGATE":
         delegate = db.get(User, data.delegate_to_id) if data.delegate_to_id else None
-        if delegate is None or not delegate.is_active or delegate.role != "EMPLOYEE" or delegate.id == user.id:
+        if delegate is None or not delegate.is_active or delegate.role not in HOST_ROLES or delegate.id == user.id:
             raise ServiceError("Please choose a colleague.")
         action.delegate_to = delegate
         visit.host_id = delegate.id

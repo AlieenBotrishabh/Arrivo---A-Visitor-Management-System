@@ -3,17 +3,18 @@ import { HOME, useAuth } from "./auth.jsx";
 import Layout from "./components/Layout.jsx";
 import Login from "./pages/Login.jsx";
 import AdminUsers from "./pages/admin/AdminUsers.jsx";
-import AdminReports from "./pages/admin/AdminReports.jsx";
+import Reports from "./pages/Reports.jsx";
 import HostDashboard from "./pages/host/HostDashboard.jsx";
+import TeamDashboard from "./pages/manager/TeamDashboard.jsx";
 import ReceptionDashboard from "./pages/reception/ReceptionDashboard.jsx";
 import SecurityDashboard from "./pages/security/SecurityDashboard.jsx";
 import Register from "./pages/portal/Register.jsx";
 import Pass from "./pages/portal/Pass.jsx";
 
-// Only users with this role may open the page; others go to their own dashboard.
-function Only({ role, children }) {
+// Only users with one of these roles may open the page; others go to their own dashboard.
+function Only({ roles, children }) {
   const { user } = useAuth();
-  return user.role === role ? children : <Navigate to={HOME[user.role]} replace />;
+  return roles.includes(user.role) ? children : <Navigate to={HOME[user.role]} replace />;
 }
 
 function Home() {
@@ -34,11 +35,13 @@ export default function App() {
 
       {/* Staff (Layout sends signed-out users to /login) */}
       <Route element={<Layout />}>
-        <Route path="/admin" element={<Only role="ADMIN"><AdminUsers /></Only>} />
-        <Route path="/admin/reports" element={<Only role="ADMIN"><AdminReports /></Only>} />
-        <Route path="/host" element={<Only role="EMPLOYEE"><HostDashboard /></Only>} />
-        <Route path="/reception" element={<Only role="RECEPTIONIST"><ReceptionDashboard /></Only>} />
-        <Route path="/security" element={<Only role="SECURITY"><SecurityDashboard /></Only>} />
+        <Route path="/admin" element={<Only roles={["ADMIN"]}><AdminUsers /></Only>} />
+        <Route path="/admin/reports" element={<Navigate to="/reports" replace />} />
+        <Route path="/reports" element={<Only roles={["ADMIN", "MANAGER"]}><Reports /></Only>} />
+        <Route path="/host" element={<Only roles={["EMPLOYEE", "MANAGER"]}><HostDashboard /></Only>} />
+        <Route path="/team" element={<Only roles={["MANAGER"]}><TeamDashboard /></Only>} />
+        <Route path="/reception" element={<Only roles={["RECEPTIONIST"]}><ReceptionDashboard /></Only>} />
+        <Route path="/security" element={<Only roles={["SECURITY"]}><SecurityDashboard /></Only>} />
       </Route>
 
       <Route path="*" element={<Home />} />

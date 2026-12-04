@@ -26,8 +26,17 @@ export function useApi(path, pollMs = 0) {
     return () => clearInterval(id);
   }, [reload, pollMs]);
 
+  // reloadEverywhere(path) refreshes every page part that shows this data (e.g. the logo in the sidebar).
+  useEffect(() => {
+    const onReload = (e) => e.detail === path && reload();
+    window.addEventListener("api:reload", onReload);
+    return () => window.removeEventListener("api:reload", onReload);
+  }, [path, reload]);
+
   return { data, error, reload };
 }
+
+export const reloadEverywhere = (path) => window.dispatchEvent(new CustomEvent("api:reload", { detail: path }));
 
 // Send a change to the API, show the result as a toast, then reload the page data.
 export function useAction(reload) {

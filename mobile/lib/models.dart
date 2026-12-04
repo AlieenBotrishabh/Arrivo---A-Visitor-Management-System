@@ -2,6 +2,9 @@
 
 DateTime? _date(dynamic value) => value == null ? null : DateTime.parse(value as String);
 
+/// Roles that can host visitors.
+const hostRoles = ['EMPLOYEE', 'MANAGER'];
+
 /// A staff member who can sign in.
 class User {
   const User({
@@ -18,13 +21,16 @@ class User {
   final int id;
   final String fullName;
   final String email;
-  final String role; // ADMIN, RECEPTIONIST, SECURITY or EMPLOYEE
+  final String role; // ADMIN, RECEPTIONIST, SECURITY, EMPLOYEE or MANAGER
   final String phone;
   final String department;
   final int? backupUserId;
   final bool isActive;
 
   String get firstName => fullName.split(' ').first;
+
+  /// Employees and managers can host visitors.
+  bool get isHost => hostRoles.contains(role);
 
   factory User.fromJson(Map<String, dynamic> json) => User(
         id: json['id'],
@@ -53,6 +59,37 @@ class Escalation {
       );
 }
 
+/// Government ID and photo checked at reception (only the last 4 ID characters are kept).
+class Verification {
+  const Verification({
+    required this.idType,
+    required this.idLabel,
+    required this.idNumber,
+    required this.photoUrl,
+    required this.verifiedAt,
+    this.idPhotoUrl,
+    this.verifiedBy,
+  });
+
+  final String idType; // AADHAAR, PAN, PASSPORT, ...
+  final String idLabel; // e.g. "Aadhaar"
+  final String idNumber; // masked, e.g. "•••• 0124"
+  final String photoUrl; // /api/visits/{id}/photo (needs the sign-in token)
+  final String? idPhotoUrl;
+  final DateTime verifiedAt;
+  final String? verifiedBy;
+
+  factory Verification.fromJson(Map<String, dynamic> json) => Verification(
+        idType: json['id_type'],
+        idLabel: json['id_label'],
+        idNumber: json['id_number'],
+        photoUrl: json['photo_url'],
+        idPhotoUrl: json['id_photo_url'],
+        verifiedAt: _date(json['verified_at'])!,
+        verifiedBy: json['verified_by'],
+      );
+}
+
 /// One visit, with its visitor, host and all timestamps.
 class Visit {
   const Visit({
@@ -77,6 +114,7 @@ class Visit {
     this.escalation,
     this.waitSeconds,
     this.meetingSeconds,
+    this.verification,
   });
 
   final int id;
@@ -100,6 +138,7 @@ class Visit {
   final Escalation? escalation;
   final int? waitSeconds;
   final int? meetingSeconds;
+  final Verification? verification; // set at check-in
 
   bool get isWithHost => status == 'WITH_HOST';
 
@@ -130,6 +169,7 @@ class Visit {
       escalation: json['escalation'] == null ? null : Escalation.fromJson(json['escalation']),
       waitSeconds: json['wait_seconds'],
       meetingSeconds: json['meeting_seconds'],
+      verification: json['verification'] == null ? null : Verification.fromJson(json['verification']),
     );
   }
 }

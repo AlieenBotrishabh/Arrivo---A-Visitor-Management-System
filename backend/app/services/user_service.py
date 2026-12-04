@@ -12,6 +12,7 @@ from app.core.clock import now
 from app.core.errors import ServiceError
 from app.core.security import hash_password, verify_password
 from app.models import PasswordReset, User
+from app.models.user import HOST_ROLES
 from app.schemas.user import UserIn
 from app.services.notify_service import log_activity, send_email
 
@@ -92,7 +93,7 @@ def _check_backup(db: Session, user_id: int | None, backup_user_id: int | None) 
     if backup_user_id is None:
         return
     backup = db.get(User, backup_user_id)
-    if backup is None or backup.role != "EMPLOYEE" or backup.id == user_id:
+    if backup is None or backup.role not in HOST_ROLES or backup.id == user_id:
         raise ServiceError("Please choose another employee as the backup host.")
 
 

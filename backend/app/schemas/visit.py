@@ -4,8 +4,10 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel, Field
 
-from app.models import Escalation, Notification, Visit
+from app.models import Escalation, Notification, Visit, VisitVerification
+from app.models.visit_verification import ID_TYPES
 from app.schemas.user import user_out
+from app.services.id_service import ID_LABELS, masked
 
 
 # ---------------------------------------------------------------- request bodies
@@ -42,8 +44,25 @@ class WalkInIn(BaseModel):
     purpose: str = Field(min_length=1, max_length=255)
 
 
+class LookupIn(BaseModel):
+    qr_token: str = Field(min_length=1, max_length=64)
+
+
 class CheckInIn(BaseModel):
-    qr_token: str
+    """QR pass + government ID + live photo. The ID photo is optional.
+
+    The photos are base64 JPEG/PNG text. The ID fields are optional here only so an old app gets
+    a clear "please update" message instead of a form error.
+    """
+    qr_token: str = Field(min_length=1, max_length=64)
+    id_type: Optional[Literal[ID_TYPES]] = None
+    id_number: str = Field(default="", max_length=40)
+    visitor_photo: str = Field(default="", max_length=3_000_000)
+    id_photo: str = Field(default="", max_length=3_000_000)
+
+
+class LogoIn(BaseModel):
+    image: str = Field(min_length=1, max_length=3_000_000)  # base64 PNG or JPEG
 
 
 class RegisterIn(BaseModel):
@@ -79,6 +98,22 @@ def escalation_out(escalation: Escalation | None) -> dict | None:
         "created_at": escalation.created_at,
         "resolved_at": escalation.resolved_at,
         "resolved_by": escalation.resolved_by,
+    }
+
+
+def verification_out(visit: Visit) -> dict | None:
+    """The ID check done at check-in: ID type, masked number, who checked it, and photo links."""
+    check: VisitVerification | None = visit.verification
+    if check is None:
+        return None
+    return {
+        "id_type": check.id_type,
+        "id_label": ID_LABELS[check.id_type],
+        "id_number": masked(check.id_last4),
+        "verified_at": check.verified_at,
+        "verified_by": check.verifier.full_name if check.verifier else "",
+        "photo_url": f"/api/visits/{visit.id}/photo",
+        "id_photo_url": f"/api/visits/{visit.id}/photo?kind=id" if check.id_photo_type else None,
     }
 
 
@@ -119,6 +154,7 @@ def visit_out(visit: Visit) -> dict:
         } if visitor else {"full_name": visit.invite_email or "Not registered", "company": "", "email": "", "phone": ""},
         "host": user_out(visit.host),
         "escalation": escalation_out(visit.escalation),
+        "verification": verification_out(visit),
     }
 
 

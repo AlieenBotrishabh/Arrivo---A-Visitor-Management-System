@@ -64,3 +64,4 @@ class Visit(Base):
     host: Mapped["User"] = relationship(foreign_keys=[host_id])
     escalation: Mapped["Escalation | None"] = relationship(back_populates="visit")
     host_actions: Mapped[list["HostAction"]] = relationship(back_populates="visit", order_by="HostAction.id")
+    verification: Mapped["VisitVerification | None"] = relationship(back_populates="visit")

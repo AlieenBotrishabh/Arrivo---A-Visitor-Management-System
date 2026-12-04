@@ -1,7 +1,7 @@
 import { CheckCircle2, Phone } from "lucide-react";
 import { useNow } from "../hooks.js";
 import { formatCountdown, formatMinutes, formatTime, secondsUntil } from "../utils.js";
-import { Empty, StatusBadge } from "./ui.jsx";
+import { Empty, StatusBadge, VisitorCell } from "./ui.jsx";
 
 // Visitors on site, with the 5-minute host-reply countdown.
 // The row turns orange when the time is up (design PDF, section 4.4).
@@ -32,8 +32,7 @@ export default function WaitingBoard({ visits, readOnly = false, onAction }) {
             return (
               <tr key={v.id} className={overdue ? "escalated" : ""}>
                 <td>
-                  <div className="cell-title">{v.visitor.full_name}</div>
-                  <div className="cell-sub">{v.visitor.company}</div>
+                  <VisitorCell visit={v} />
                 </td>
                 <td>
                   {v.host.full_name}

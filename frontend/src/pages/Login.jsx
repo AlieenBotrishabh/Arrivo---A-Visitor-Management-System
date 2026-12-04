@@ -1,15 +1,16 @@
 import { useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
-import { BellRing, QrCode, Timer, UserCheck } from "lucide-react";
+import { BadgeCheck, BellRing, QrCode, Timer, UserCheck } from "lucide-react";
 import { HOME, useAuth } from "../auth.jsx";
 import { useApi } from "../hooks.js";
-import { Field } from "../components/ui.jsx";
+import { BrandMark, Field } from "../components/ui.jsx";
 import { humanize, initials } from "../utils.js";
 
 export default function Login() {
   const { user, login } = useAuth();
   const navigate = useNavigate();
   const { data: demoUsers } = useApi("/demo-users");
+  const { data: settings } = useApi("/settings");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -34,8 +35,11 @@ export default function Login() {
     <div className="login">
       <section className="login-hero">
         <div className="brand" style={{ padding: 0 }}>
-          <div className="brand-logo">A</div>
-          <div className="brand-name">Arrivo</div>
+          <BrandMark logoUrl={settings?.logo_url} size={40} />
+          <div>
+            <div className="brand-name">{settings?.company_name || "Arrivo"}</div>
+            <div className="brand-company">Visitor management by Arrivo</div>
+          </div>
         </div>
 
         <div>
@@ -43,6 +47,7 @@ export default function Login() {
           <p>Invitations, QR check-in, walk-in approvals and host alerts in one simple place.</p>
           <ul className="hero-list">
             <li><QrCode size={18} /> QR check-in at reception and the gate</li>
+            <li><BadgeCheck size={18} /> Government ID and photo checked at entry</li>
             <li><UserCheck size={18} /> Hosts approve walk-ins in one click</li>
             <li><BellRing size={18} /> Instant arrival alerts for hosts</li>
             <li><Timer size={18} /> Escalation to a backup host after 5 minutes</li>
@@ -55,7 +60,7 @@ export default function Login() {
       <section className="login-form-side">
         <div className="login-box">
           <div className="login-mobile-brand">
-            <div className="brand-logo">A</div> Arrivo
+            <BrandMark logoUrl={settings?.logo_url} /> {settings?.company_name || "Arrivo"}
           </div>
           <h2>Sign in</h2>
           <p className="muted">Staff only. Visitors use the link in their invitation email.</p>

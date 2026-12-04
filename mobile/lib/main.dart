@@ -5,6 +5,7 @@ import 'screens/lock_screen.dart';
 import 'screens/login_screen.dart';
 import 'services/auth.dart';
 import 'services/biometrics.dart';
+import 'services/branding.dart';
 import 'theme.dart';
 import 'widgets/brand.dart';
 
@@ -38,6 +39,7 @@ class _StartScreenState extends State<StartScreen> {
   Future<Widget> _chooseFirstScreen() async {
     // Keep the branded splash up for a moment, even on a fast phone.
     final minimumSplash = Future<void>.delayed(const Duration(milliseconds: 700));
+    Branding.load(); // company logo, in the background
     Widget screen;
     if (await Auth.hasSavedSession() && await Biometrics.choice() == true && await Biometrics.available()) {
       screen = const LockScreen();

@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 
 from app.models import User
 
-Role = Literal["ADMIN", "RECEPTIONIST", "SECURITY", "EMPLOYEE"]
+Role = Literal["ADMIN", "RECEPTIONIST", "SECURITY", "EMPLOYEE", "MANAGER"]
 
 
 class LoginIn(BaseModel):

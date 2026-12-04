@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.core.clock import now
 from app.database import SessionLocal
-from app.models import Escalation, Visit
+from app.models import Escalation, User, Visit
 from app.services.notify_service import log_activity, notify_reception, notify_user, send_email
 from app.services.settings_service import get_settings
 from app.services.visit_service import visitor_name
@@ -47,6 +47,9 @@ def escalate_overdue_visits(db: Session) -> int:
             emails.append((backup.email, f"Please receive {name}",
                            f"{name} has waited {minutes}+ minutes for {host.full_name}, who hasn't replied.\n"
                            "As the backup host, please go to reception or reply in Arrivo."))
+        # The host's department manager hears about it too.
+        for manager in _managers_of(db, host):
+            notify_user(db, manager, visit, "ESCALATION", f"{name} waited {minutes}+ min for {host.full_name}")
         log_activity(db, None, visit, "VISIT_ESCALATED", backup_user_id=backup.id if backup else None)
 
     db.commit()
@@ -54,6 +57,13 @@ def escalate_overdue_visits(db: Session) -> int:
         send_email(*email)
     logger.info("Escalated %d visit(s)", len(overdue))
     return len(overdue)
+
+
+def _managers_of(db: Session, host: User) -> list[User]:
+    if not host.department:
+        return []
+    return db.scalars(select(User).where(User.role == "MANAGER", User.is_active.is_(True),
+                                         User.department == host.department, User.id != host.id)).all()
 
 
 def run_escalation_job() -> None:

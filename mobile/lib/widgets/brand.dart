@@ -2,9 +2,11 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../services/api.dart';
+import '../services/branding.dart';
 import '../theme.dart';
 
-/// The Arrivo "A" logo on a frosted square.
+/// The company logo (set by the admin) on a white tile, or the Arrivo "A" on a frosted square.
 class BrandLogo extends StatelessWidget {
   const BrandLogo({super.key, this.size = 44});
 
@@ -12,21 +14,38 @@ class BrandLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: size,
-      height: size,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.18),
-        borderRadius: BorderRadius.circular(size * 0.3),
-        border: Border.all(color: Colors.white24),
-      ),
-      child: Text(
-        'A',
-        style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: size * 0.45),
+    return ValueListenableBuilder<String?>(
+      valueListenable: Branding.logoUrl,
+      builder: (context, url, _) => AnimatedSwitcher(
+        duration: const Duration(milliseconds: 300),
+        child: url == null ? _letter() : _logo(url),
       ),
     );
   }
+
+  Widget _logo(String url) => Container(
+        key: ValueKey(url),
+        height: size,
+        constraints: BoxConstraints(maxWidth: size * 3),
+        padding: EdgeInsets.all(size * 0.1),
+        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(size * 0.25)),
+        child: Image.network(Api.link(url), fit: BoxFit.contain, errorBuilder: (_, _, _) => _letter()),
+      );
+
+  Widget _letter() => Container(
+        width: size,
+        height: size,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.18),
+          borderRadius: BorderRadius.circular(size * 0.3),
+          border: Border.all(color: Colors.white24),
+        ),
+        child: Text(
+          'A',
+          style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: size * 0.45),
+        ),
+      );
 }
 
 /// The brand gradient with soft circles of light drifting slowly behind [child].
